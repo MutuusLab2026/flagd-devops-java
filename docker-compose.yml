@@ -1,6 +1,6 @@
 services:
   flagd:
-    image: suyeonbae/flagd-server:latest
+    image: suyeonbae/flagd:latest
 
   app:
     image: suyeonbae/flagd-app:latest
