@@ -7,6 +7,22 @@
       },
       "state": "ENABLED",
       "defaultVariant": "off"
+    },
+    "navigation-3d": {
+      "variants": {
+        "on": true,
+        "off": false
+      },
+      "state": "ENABLED",
+      "defaultVariant": "on"
+    },
+    "night-mode": {
+      "variants": {
+        "on": true,
+        "off": false
+      },
+      "state": "ENABLED",
+      "defaultVariant": "off"
     }
   }
 }
