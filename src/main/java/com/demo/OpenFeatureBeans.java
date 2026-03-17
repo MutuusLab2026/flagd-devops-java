@@ -1,5 +1,6 @@
 package com.demo;
 
+import dev.openfeature.contrib.providers.flagd.FlagdOptions;
 import dev.openfeature.contrib.providers.flagd.FlagdProvider;
 import dev.openfeature.sdk.OpenFeatureAPI;
 import dev.openfeature.sdk.exceptions.OpenFeatureError;
@@ -13,11 +14,18 @@ public class OpenFeatureBeans {
     public OpenFeatureAPI openFeatureAPI() {
         final OpenFeatureAPI openFeatureAPI = OpenFeatureAPI.getInstance();
 
-        // Use flagd as the OpenFeature provider and use default configurations
         try {
-            openFeatureAPI.setProviderAndWait(new FlagdProvider());
+            FlagdProvider provider = new FlagdProvider(
+                    FlagdOptions.builder()
+                            .host("host.docker.internal") // Docker 기본제공 (자동 DNS)
+                            .port(8013)
+                            .build()
+            );
+
+            openFeatureAPI.setProvider(provider);
+            System.out.println("flagd provider registered");
         } catch (OpenFeatureError e) {
-            throw new RuntimeException("Failed to set OpenFeature provider", e);
+            System.err.println("Failed to set OpenFeature provider: " + e.getMessage());
         }
 
         return openFeatureAPI;
