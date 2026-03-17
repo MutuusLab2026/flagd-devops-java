@@ -333,22 +333,12 @@
 <script>
     mapboxgl.accessToken = "pk.eyJ1IjoiaWJhZXN1eWVvbiIsImEiOiJjbW11bXl6dHoxczFrMnJvamRuZGlkeWsxIn0.UhoKIZQQRUOGhdjo5hhfng";
 
-    /* ── 서울 중심 좌표 ── */
+    /* ── 서울 중심 좌표 (위치 권한 거부 시 fallback) ── */
     const CENTER = [126.9780, 37.5665];
-
-    /* 데모용 경로 (한강 → 광화문 → 북악) */
-    const ROUTE_COORDS = [
-        [126.9400, 37.5320],
-        [126.9545, 37.5490],
-        [126.9680, 37.5600],
-        [126.9780, 37.5665],
-        [126.9850, 37.5745],
-        [126.9920, 37.5830],
-        [127.0010, 37.5900]
-    ];
 
     let map = null;
     let prevData = null;
+    let geolocate = null;
 
     /* ── 테마 적용 ── */
     function applyTheme(themeMode) {
@@ -392,6 +382,21 @@
         document.getElementById(id).classList.toggle("highlight", active);
     }
 
+    /* ── 실시간 위치 컨트롤 ── */
+    function initGeolocate() {
+        geolocate = new mapboxgl.GeolocateControl({
+            positionOptions: { enableHighAccuracy: true },
+            trackUserLocation: true,
+            showUserHeading: true
+        });
+        map.addControl(geolocate, "top-right");
+
+        /* 지도 로드 완료 시 자동으로 위치 요청 */
+        map.once("load", () => {
+            geolocate.trigger();
+        });
+    }
+
     /* ── 3D 빌딩 레이어 ── */
     function sync3DBuildings(navigationMode) {
         if (!map) return;
@@ -428,66 +433,6 @@
         }
     }
 
-    /* ── 경로선 ── */
-    function syncRouteLine(themeMode) {
-        if (!map) return;
-        const lineColor = themeMode === "NIGHT" ? "#60a5fa" : "#1a73e8";
-        const glowColor = themeMode === "NIGHT" ? "rgba(96,165,250,0.28)" : "rgba(26,115,232,0.20)";
-
-        if (!map.getSource("route")) {
-            map.addSource("route", {
-                type: "geojson",
-                data: { type:"Feature", geometry:{ type:"LineString", coordinates: ROUTE_COORDS }}
-            });
-            /* 글로우 */
-            map.addLayer({ id:"route-glow", type:"line", source:"route",
-                layout:{"line-join":"round","line-cap":"round"},
-                paint:{"line-width":14,"line-color":glowColor,"line-blur":8}
-            });
-            /* 실선 */
-            map.addLayer({ id:"route-line", type:"line", source:"route",
-                layout:{"line-join":"round","line-cap":"round"},
-                paint:{"line-width":5,"line-color":lineColor}
-            });
-            /* 차량 마커 */
-            addVehicleMarker(themeMode);
-        } else {
-            map.setPaintProperty("route-line","line-color", lineColor);
-            map.setPaintProperty("route-glow","line-color", glowColor);
-            updateVehicleMarker(themeMode);
-        }
-    }
-
-    let vehicleMarker = null;
-    function addVehicleMarker(themeMode) {
-        const el = makeMarkerEl(themeMode);
-        vehicleMarker = new mapboxgl.Marker({ element: el, anchor: "center" })
-            .setLngLat(CENTER)
-            .addTo(map);
-    }
-    function updateVehicleMarker(themeMode) {
-        if (!vehicleMarker) return;
-        const el = makeMarkerEl(themeMode);
-        vehicleMarker.getElement().replaceWith(el);
-        /* Mapbox Marker 내부 DOM 교체 */
-        vehicleMarker._element = el;
-    }
-    function makeMarkerEl(themeMode) {
-        const isNight = themeMode === "NIGHT";
-        const outer = document.createElement("div");
-        outer.style.cssText = `
-            width:36px; height:36px; border-radius:50%;
-            background:${isNight ? "#1d4ed8":"#1a73e8"};
-            border:3px solid ${isNight ? "#93c5fd":"#fff"};
-            box-shadow:0 0 0 4px ${isNight ? "rgba(96,165,250,0.35)":"rgba(26,115,232,0.25)"};
-            display:flex; align-items:center; justify-content:center;
-            font-size:17px; cursor:default;
-            transition: background 0.4s, border-color 0.4s;
-        `;
-        outer.textContent = "🚗";
-        return outer;
-    }
-
     /* ── 지도 초기화 ── */
     function initMap(data) {
         map = new mapboxgl.Map({
@@ -502,14 +447,13 @@
 
         map.addControl(new mapboxgl.NavigationControl(), "top-right");
         map.addControl(new mapboxgl.ScaleControl({ unit: "metric" }), "bottom-right");
+        initGeolocate();
 
         map.on("load", () => {
-            syncRouteLine(data.themeMode);
             sync3DBuildings(data.navigationMode);
         });
 
         map.on("style.load", () => {
-            syncRouteLine(data.themeMode);
             sync3DBuildings(data.navigationMode);
         });
     }
@@ -522,7 +466,6 @@
         if (styleChanged) {
             map.setStyle(data.mapStyle);   /* style.load 이벤트로 레이어 재등록 */
         } else if (modeChanged) {
-            syncRouteLine(data.themeMode);
             sync3DBuildings(data.navigationMode);
         }
 
