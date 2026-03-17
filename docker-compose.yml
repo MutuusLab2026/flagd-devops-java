@@ -1,11 +1,9 @@
 services:
   flagd:
-    build:
-      context: .
-      dockerfile: flagd/Dockerfile
+    image: suyeonbae/flagd-server:latest
 
   app:
-    build: .
+    image: suyeonbae/flagd-app:latest
     ports:
       - "8080:8080"
     depends_on:
