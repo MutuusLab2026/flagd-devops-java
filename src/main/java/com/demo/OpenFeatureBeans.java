@@ -17,7 +17,7 @@ public class OpenFeatureBeans {
         try {
             FlagdProvider provider = new FlagdProvider(
                     FlagdOptions.builder()
-                            .host("host.docker.internal") // Docker 기본제공 (자동 DNS)
+                            .host("flagd") // 도커 서비스명으로 같은 네트워크 내 컨테이너 직접 연결
                             .port(8013)
                             .build()
             );

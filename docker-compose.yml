@@ -1,12 +1,8 @@
 services:
   flagd:
-    image: ghcr.io/open-feature/flagd:latest # 컨테이너 실행
-    command: start --uri file:/etc/flagd/flags.flagd.json # flagd 서버 실행
-    volumes:
-      - ./flags.flagd.json:/etc/flagd/flags.flagd.json:ro
-      # 로컬 파일(flagd.json) -> flagd 서버로 마운트
-    ports:
-      - "8013:8013"
+    build:
+      context: .
+      dockerfile: flagd/Dockerfile
 
   app:
     build: .
