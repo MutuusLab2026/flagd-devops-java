@@ -300,16 +300,6 @@
         <div class="flag-value" id="themeMode">—</div>
         <div class="flag-pill off" id="pill-theme">off</div>
     </div>
-    <div class="flag-card" id="card-pitch">
-        <div class="flag-label">Pitch</div>
-        <div class="flag-value" id="pitchValue">—</div>
-        <div class="flag-pill off" id="pill-pitch" style="font-size:12px;">°</div>
-    </div>
-    <div class="flag-card" id="card-bearing">
-        <div class="flag-label">Bearing</div>
-        <div class="flag-value" id="bearingValue">—</div>
-        <div class="flag-pill off" id="pill-bearing" style="font-size:12px;">°</div>
-    </div>
 </div>
 
 <div class="map-wrapper">
@@ -352,13 +342,9 @@
 
         document.getElementById("navigationMode").textContent = data.navigationMode;
         document.getElementById("themeMode").textContent      = data.themeMode;
-        document.getElementById("pitchValue").textContent     = data.pitch + "°";
-        document.getElementById("bearingValue").textContent   = data.bearing + "°";
 
         setPill("pill-nav",    is3D    ? "3D"    : "2D",    is3D);
         setPill("pill-theme",  isNight ? "NIGHT" : "DAY",   isNight);
-        setPill("pill-pitch",  data.pitch + "°",             is3D);
-        setPill("pill-bearing",data.bearing + "°",           is3D);
 
         toggleCard("card-nav",   is3D);
         toggleCard("card-theme", isNight);
@@ -509,8 +495,6 @@
             setStatus("ok",
                 `적용 중 → Navigation: <strong>${data.navigationMode}</strong>` +
                 ` · Theme: <strong>${data.themeMode}</strong>` +
-                ` · Pitch: <strong>${data.pitch}°</strong>` +
-                ` · Bearing: <strong>${data.bearing}°</strong>` +
                 ` &nbsp;<span style="opacity:.55;font-size:12px">5초마다 자동 갱신</span>`
             );
 
