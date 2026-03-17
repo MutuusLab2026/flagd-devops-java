@@ -1,8 +1,12 @@
 services:
   flagd:
+    build:
+      context: .
+      dockerfile: flagd/Dockerfile # 명시적 지정
     image: suyeonbae/flagd:latest
 
   app:
+    build: .
     image: suyeonbae/flagd-app:latest
     ports:
       - "8080:8080"
