@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SDV Feature Flag Demo</title>
+
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.15.0/mapbox-gl.js"></script>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.15.0/mapbox-gl.css" rel="stylesheet" />
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #f0f2f5;
+            --surface: #ffffff;
+            --surface2: #f8f9fa;
+            --border: #e0e0e0;
+            --text: #1a1a1a;
+            --text-sub: #666;
+            --accent: #1a73e8;
+            --accent-light: #e8f0fe;
+            --on-color: #1e8e3e;
+            --on-bg: #e6f4ea;
+            --off-color: #888;
+            --off-bg: #f1f3f4;
+            --shadow: 0 2px 12px rgba(0,0,0,0.10);
+            --shadow-lg: 0 6px 24px rgba(0,0,0,0.13);
+            --radius: 14px;
+            --transition: background-color 0.4s, color 0.4s, border-color 0.4s;
+        }
+
+        body.dark {
+            --bg: #0d0d0d;
+            --surface: #1a1a1a;
+            --surface2: #222;
+            --border: #2e2e2e;
+            --text: #f0f0f0;
+            --text-sub: #888;
+            --accent: #8ab4f8;
+            --accent-light: #1a2744;
+            --on-color: #81c995;
+            --on-bg: #0d2e1a;
+            --off-color: #666;
+            --off-bg: #1e1e1e;
+            --shadow: 0 2px 12px rgba(0,0,0,0.5);
+            --shadow-lg: 0 6px 24px rgba(0,0,0,0.6);
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            transition: var(--transition);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── Header ── */
+        .header {
+            padding: 18px 24px 16px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 14px; }
+
+        .logo {
+            width: 38px; height: 38px;
+            border-radius: 10px;
+            background: var(--accent);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-weight: 800; font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .title-group { display: flex; flex-direction: column; gap: 2px; }
+
+        .title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text);
+            transition: var(--transition);
+            display: flex; align-items: center; gap: 10px;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: var(--text-sub);
+            transition: var(--transition);
+        }
+
+        .badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px; font-weight: 600;
+            background: var(--accent-light);
+            color: var(--accent);
+            transition: var(--transition);
+        }
+
+        .polling-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--accent);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.7); }
+        }
+
+        /* ── Flag Cards ── */
+        .panel {
+            display: flex;
+            gap: 14px;
+            padding: 18px 24px 10px;
+            flex-wrap: wrap;
+        }
+
+        .flag-card {
+            flex: 1; min-width: 160px;
+            padding: 16px 18px;
+            border-radius: var(--radius);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: var(--transition), transform 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .flag-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: var(--border);
+            transition: background 0.4s;
+        }
+        .flag-card.active::before { background: var(--on-color); }
+
+        .flag-label {
+            font-size: 11px; font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-sub);
+            margin-bottom: 8px;
+            transition: var(--transition);
+        }
+
+        .flag-value {
+            font-size: 22px; font-weight: 800;
+            color: var(--text);
+            transition: var(--transition);
+        }
+
+        .flag-pill {
+            display: inline-flex; align-items: center; gap: 5px;
+            margin-top: 8px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px; font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: var(--transition);
+        }
+        .flag-pill.on  { background: var(--on-bg);  color: var(--on-color);  }
+        .flag-pill.off { background: var(--off-bg); color: var(--off-color); }
+        .flag-pill::before {
+            content: ''; display: inline-block;
+            width: 6px; height: 6px; border-radius: 50%;
+        }
+        .flag-pill.on::before  { background: var(--on-color);  }
+        .flag-pill.off::before { background: var(--off-color); }
+
+        /* ── Map Wrapper ── */
+        .map-wrapper {
+            flex: 1;
+            padding: 10px 24px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            min-height: 0;
+        }
+
+        .map-title-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding-bottom: 10px;
+        }
+
+        .map-section-label {
+            font-size: 13px; font-weight: 600;
+            color: var(--text-sub);
+            text-transform: uppercase; letter-spacing: 0.07em;
+            transition: var(--transition);
+        }
+
+        .mode-tags {
+            display: flex; gap: 8px; flex-wrap: wrap;
+        }
+
+        .mode-tag {
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px; font-weight: 700;
+            border: 1.5px solid var(--border);
+            color: var(--text-sub);
+            background: var(--surface2);
+            transition: var(--transition), transform 0.15s;
+        }
+        .mode-tag.highlight {
+            background: var(--accent-light);
+            color: var(--accent);
+            border-color: var(--accent);
+            transform: scale(1.05);
+        }
+
+        #map {
+            flex: 1;
+            height: 500px;
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border);
+            transition: border-color 0.4s, box-shadow 0.4s;
+        }
+
+        /* ── Footer / Status ── */
+        .footer {
+            padding: 12px 24px 16px;
+            font-size: 13px;
+            color: var(--text-sub);
+            border-top: 1px solid var(--border);
+            background: var(--surface);
+            display: flex; align-items: center; gap: 8px;
+            transition: var(--transition);
+        }
+
+        .footer .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .footer .dot.ok  { background: var(--on-color); }
+        .footer .dot.err { background: #d32f2f; animation: none; }
+        .footer .dot.loading { background: var(--accent); animation: pulse 1s infinite; }
+
+        .error-msg { color: #d32f2f; font-weight: 600; }
+        .hint { margin-top: 4px; font-size: 12px; color: var(--text-sub); }
+
+        /* ── Changed flash ── */
+        @keyframes flash-border {
+            0%   { box-shadow: 0 0 0 0 rgba(26,115,232,0.6); }
+            50%  { box-shadow: 0 0 0 8px rgba(26,115,232,0); }
+            100% { box-shadow: 0 0 0 0 rgba(26,115,232,0); }
+        }
+        #map.changed { animation: flash-border 0.8s ease-out; }
+
+        /* ── Responsive ── */
+        @media (max-width: 600px) {
+            .panel { gap: 10px; }
+            .flag-card { min-width: 130px; padding: 12px 14px; }
+            .header { padding: 14px 16px; }
+            .map-wrapper { padding: 8px 14px 14px; }
+            #map { height: 380px; border-radius: 14px; }
+            .footer { padding: 10px 14px; }
+        }
+    </style>
+</head>
+<body>
+
+<header class="header">
+    <div class="header-left">
+        <div class="logo">FF</div>
+        <div class="title-group">
+            <div class="title">
+                SDV UI Demo
+                <span class="badge">
+                    <span class="polling-dot"></span>
+                    Feature Flag · Mapbox
+                </span>
+            </div>
+            <div class="subtitle">flagd JSON → Spring Boot /ui-config → 지도 실시간 반영</div>
+        </div>
+    </div>
+</header>
+
+<div class="panel">
+    <div class="flag-card" id="card-nav">
+        <div class="flag-label">navigation-3d</div>
+        <div class="flag-value" id="navigationMode">—</div>
+        <div class="flag-pill off" id="pill-nav">off</div>
+    </div>
+    <div class="flag-card" id="card-theme">
+        <div class="flag-label">night-mode</div>
+        <div class="flag-value" id="themeMode">—</div>
+        <div class="flag-pill off" id="pill-theme">off</div>
+    </div>
+    <div class="flag-card" id="card-pitch">
+        <div class="flag-label">Pitch</div>
+        <div class="flag-value" id="pitchValue">—</div>
+        <div class="flag-pill off" id="pill-pitch" style="font-size:12px;">°</div>
+    </div>
+    <div class="flag-card" id="card-bearing">
+        <div class="flag-label">Bearing</div>
+        <div class="flag-value" id="bearingValue">—</div>
+        <div class="flag-pill off" id="pill-bearing" style="font-size:12px;">°</div>
+    </div>
+</div>
+
+<div class="map-wrapper">
+    <div class="map-title-row">
+        <div class="map-section-label">지도 미리보기</div>
+        <div class="mode-tags">
+            <span class="mode-tag" id="tag-2d">2D</span>
+            <span class="mode-tag" id="tag-3d">3D</span>
+            <span class="mode-tag" id="tag-day">DAY</span>
+            <span class="mode-tag" id="tag-night">NIGHT</span>
+        </div>
+    </div>
+    <div id="map"></div>
+</div>
+
+<footer class="footer">
+    <span class="dot loading" id="status-dot"></span>
+    <span id="statusMessage">설정을 불러오는 중…</span>
+</footer>
+
+<script>
+    mapboxgl.accessToken = "pk.eyJ1IjoiaWJhZXN1eWVvbiIsImEiOiJjbW11bXl6dHoxczFrMnJvamRuZGlkeWsxIn0.UhoKIZQQRUOGhdjo5hhfng";
+
+    /* ── 서울 중심 좌표 ── */
+    const CENTER = [126.9780, 37.5665];
+
+    /* 데모용 경로 (한강 → 광화문 → 북악) */
+    const ROUTE_COORDS = [
+        [126.9400, 37.5320],
+        [126.9545, 37.5490],
+        [126.9680, 37.5600],
+        [126.9780, 37.5665],
+        [126.9850, 37.5745],
+        [126.9920, 37.5830],
+        [127.0010, 37.5900]
+    ];
+
+    let map = null;
+    let prevData = null;
+
+    /* ── 테마 적용 ── */
+    function applyTheme(themeMode) {
+        document.body.classList.toggle("dark", themeMode === "NIGHT");
+    }
+
+    /* ── 카드 & 태그 갱신 ── */
+    function updatePanel(data) {
+        const isNight = data.themeMode === "NIGHT";
+        const is3D    = data.navigationMode === "3D";
+
+        document.getElementById("navigationMode").textContent = data.navigationMode;
+        document.getElementById("themeMode").textContent      = data.themeMode;
+        document.getElementById("pitchValue").textContent     = data.pitch + "°";
+        document.getElementById("bearingValue").textContent   = data.bearing + "°";
+
+        setPill("pill-nav",    is3D    ? "3D"    : "2D",    is3D);
+        setPill("pill-theme",  isNight ? "NIGHT" : "DAY",   isNight);
+        setPill("pill-pitch",  data.pitch + "°",             is3D);
+        setPill("pill-bearing",data.bearing + "°",           is3D);
+
+        toggleCard("card-nav",   is3D);
+        toggleCard("card-theme", isNight);
+
+        /* 상단 모드 태그 */
+        toggleTag("tag-2d",    !is3D);
+        toggleTag("tag-3d",    is3D);
+        toggleTag("tag-day",   !isNight);
+        toggleTag("tag-night", isNight);
+    }
+
+    function setPill(id, text, active) {
+        const el = document.getElementById(id);
+        el.textContent = text;
+        el.className = "flag-pill " + (active ? "on" : "off");
+    }
+    function toggleCard(id, active) {
+        document.getElementById(id).classList.toggle("active", active);
+    }
+    function toggleTag(id, active) {
+        document.getElementById(id).classList.toggle("highlight", active);
+    }
+
+    /* ── 3D 빌딩 레이어 ── */
+    function sync3DBuildings(navigationMode) {
+        if (!map) return;
+        const HAS = !!map.getLayer("3d-buildings");
+        const WANT = navigationMode === "3D";
+        if (WANT && !HAS) {
+            const firstSymbol = map.getStyle().layers
+                .find(l => l.type === "symbol" && l.layout?.["text-field"])?.id;
+            map.addLayer({
+                id: "3d-buildings",
+                source: "composite",
+                "source-layer": "building",
+                filter: ["==", "extrude", "true"],
+                type: "fill-extrusion",
+                minzoom: 14,
+                paint: {
+                    "fill-extrusion-color": [
+                        "case",
+                        ["boolean", ["feature-state","selected"], false],
+                        "#3a86ff",
+                        ["interpolate",["linear"],["get","height"],
+                            0,  "#c8d8e8",
+                            50, "#93b4ce",
+                            150,"#5a8eb0"
+                        ]
+                    ],
+                    "fill-extrusion-height":     ["get", "height"],
+                    "fill-extrusion-base":       ["get", "min_height"],
+                    "fill-extrusion-opacity":    0.72
+                }
+            }, firstSymbol);
+        } else if (!WANT && HAS) {
+            map.removeLayer("3d-buildings");
+        }
+    }
+
+    /* ── 경로선 ── */
+    function syncRouteLine(themeMode) {
+        if (!map) return;
+        const lineColor = themeMode === "NIGHT" ? "#60a5fa" : "#1a73e8";
+        const glowColor = themeMode === "NIGHT" ? "rgba(96,165,250,0.28)" : "rgba(26,115,232,0.20)";
+
+        if (!map.getSource("route")) {
+            map.addSource("route", {
+                type: "geojson",
+                data: { type:"Feature", geometry:{ type:"LineString", coordinates: ROUTE_COORDS }}
+            });
+            /* 글로우 */
+            map.addLayer({ id:"route-glow", type:"line", source:"route",
+                layout:{"line-join":"round","line-cap":"round"},
+                paint:{"line-width":14,"line-color":glowColor,"line-blur":8}
+            });
+            /* 실선 */
+            map.addLayer({ id:"route-line", type:"line", source:"route",
+                layout:{"line-join":"round","line-cap":"round"},
+                paint:{"line-width":5,"line-color":lineColor}
+            });
+            /* 차량 마커 */
+            addVehicleMarker(themeMode);
+        } else {
+            map.setPaintProperty("route-line","line-color", lineColor);
+            map.setPaintProperty("route-glow","line-color", glowColor);
+            updateVehicleMarker(themeMode);
+        }
+    }
+
+    let vehicleMarker = null;
+    function addVehicleMarker(themeMode) {
+        const el = makeMarkerEl(themeMode);
+        vehicleMarker = new mapboxgl.Marker({ element: el, anchor: "center" })
+            .setLngLat(CENTER)
+            .addTo(map);
+    }
+    function updateVehicleMarker(themeMode) {
+        if (!vehicleMarker) return;
+        const el = makeMarkerEl(themeMode);
+        vehicleMarker.getElement().replaceWith(el);
+        /* Mapbox Marker 내부 DOM 교체 */
+        vehicleMarker._element = el;
+    }
+    function makeMarkerEl(themeMode) {
+        const isNight = themeMode === "NIGHT";
+        const outer = document.createElement("div");
+        outer.style.cssText = `
+            width:36px; height:36px; border-radius:50%;
+            background:${isNight ? "#1d4ed8":"#1a73e8"};
+            border:3px solid ${isNight ? "#93c5fd":"#fff"};
+            box-shadow:0 0 0 4px ${isNight ? "rgba(96,165,250,0.35)":"rgba(26,115,232,0.25)"};
+            display:flex; align-items:center; justify-content:center;
+            font-size:17px; cursor:default;
+            transition: background 0.4s, border-color 0.4s;
+        `;
+        outer.textContent = "🚗";
+        return outer;
+    }
+
+    /* ── 지도 초기화 ── */
+    function initMap(data) {
+        map = new mapboxgl.Map({
+            container: "map",
+            style:     data.mapStyle,
+            center:    CENTER,
+            zoom:      14.5,
+            pitch:     data.pitch,
+            bearing:   data.bearing,
+            antialias: true
+        });
+
+        map.addControl(new mapboxgl.NavigationControl(), "top-right");
+        map.addControl(new mapboxgl.ScaleControl({ unit: "metric" }), "bottom-right");
+
+        map.on("load", () => {
+            syncRouteLine(data.themeMode);
+            sync3DBuildings(data.navigationMode);
+        });
+
+        map.on("style.load", () => {
+            syncRouteLine(data.themeMode);
+            sync3DBuildings(data.navigationMode);
+        });
+    }
+
+    /* ── 지도 업데이트 ── */
+    function updateMap(data, prev) {
+        const styleChanged = !prev || prev.mapStyle !== data.mapStyle;
+        const modeChanged  = !prev || prev.navigationMode !== data.navigationMode || prev.themeMode !== data.themeMode;
+
+        if (styleChanged) {
+            map.setStyle(data.mapStyle);   /* style.load 이벤트로 레이어 재등록 */
+        } else if (modeChanged) {
+            syncRouteLine(data.themeMode);
+            sync3DBuildings(data.navigationMode);
+        }
+
+        const camChanged = !prev || prev.pitch !== data.pitch || prev.bearing !== data.bearing;
+        if (camChanged) {
+            map.easeTo({ pitch: data.pitch, bearing: data.bearing, duration: 1200, easing: t => 1 - Math.pow(1-t,3) });
+        }
+
+        if (modeChanged || camChanged) {
+            const mapEl = document.getElementById("map");
+            mapEl.classList.remove("changed");
+            void mapEl.offsetWidth;
+            mapEl.classList.add("changed");
+        }
+    }
+
+    /* ── 상태 바 ── */
+    function setStatus(state, msg) {
+        const dot = document.getElementById("status-dot");
+        const txt = document.getElementById("statusMessage");
+        dot.className = "dot " + state;
+        txt.innerHTML = msg;
+    }
+
+    /* ── 메인: /ui-config 폴링 ── */
+    async function loadUiConfig() {
+        try {
+            const res = await fetch("/ui-config");
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const data = await res.json();
+
+            applyTheme(data.themeMode);
+            updatePanel(data);
+
+            if (!map) {
+                initMap(data);
+            } else {
+                updateMap(data, prevData);
+            }
+
+            setStatus("ok",
+                `적용 중 → Navigation: <strong>${data.navigationMode}</strong>` +
+                ` · Theme: <strong>${data.themeMode}</strong>` +
+                ` · Pitch: <strong>${data.pitch}°</strong>` +
+                ` · Bearing: <strong>${data.bearing}°</strong>` +
+                ` &nbsp;<span style="opacity:.55;font-size:12px">5초마다 자동 갱신</span>`
+            );
+
+            prevData = data;
+        } catch (err) {
+            console.error(err);
+            setStatus("err",
+                `<span class="error-msg">ui-config 로딩 실패 (${err.message})</span>` +
+                `<div class="hint">백엔드가 실행 중인지, /ui-config 응답이 정상인지, Mapbox 토큰이 올바른지 확인하세요.</div>`
+            );
+        }
+    }
+
+    loadUiConfig();
+    setInterval(loadUiConfig, 5000);
+</script>
+</body>
+</html>
