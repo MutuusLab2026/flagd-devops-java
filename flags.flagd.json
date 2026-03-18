@@ -14,7 +14,7 @@
         "off": false
       },
       "state": "ENABLED",
-      "defaultVariant": "on"
+      "defaultVariant": "off"
     },
     "night-mode": {
       "variants": {
@@ -22,7 +22,7 @@
         "off": false
       },
       "state": "ENABLED",
-      "defaultVariant": "off"
+      "defaultVariant": "on"
     }
   }
 }
