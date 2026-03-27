@@ -442,6 +442,12 @@
         map.on("style.load", () => {
             sync3DBuildings(data.navigationMode);
         });
+
+        map.on("moveend", () => {
+            const center = map.getCenter();
+            const zoom   = map.getZoom();
+            console.log(`[Map Move] lng: ${center.lng.toFixed(6)}, lat: ${center.lat.toFixed(6)}, zoom: ${zoom.toFixed(2)}`);
+        });
     }
 
     /* ── 지도 업데이트 ── */
@@ -510,6 +516,20 @@
 
     loadUiConfig();
     setInterval(loadUiConfig, 5000);
+
+    /* ── 지도 텔레메트리: 5초마다 현재 좌표를 서버로 전송 ── */
+    function sendMapTelemetry() {
+        if (!map) return;
+        const center = map.getCenter();
+        const zoom   = map.getZoom();
+        fetch("/api/map-telemetry", {
+            method:  "POST",
+            headers: { "Content-Type": "application/json" },
+            body:    JSON.stringify({ lng: center.lng, lat: center.lat, zoom: zoom })
+        }).catch(err => console.warn("[Telemetry] 전송 실패:", err.message));
+    }
+
+    setInterval(sendMapTelemetry, 5000);
 </script>
 </body>
 </html>
