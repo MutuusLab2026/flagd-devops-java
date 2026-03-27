@@ -19,7 +19,8 @@ services:
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_LOGS_EXPORTER: otlp
       OTEL_TRACES_EXPORTER: none
-      OTEL_METRICS_EXPORTER: none
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.120.0
@@ -28,3 +29,4 @@ services:
       - ./otel/otel-collector-config.yml:/etc/otel/config.yml
     ports:
       - "4318:4318"
+      - "8889:8889"  # Prometheus scrape endpoint (otel-collector → Grafana)
