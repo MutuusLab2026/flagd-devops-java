@@ -61,3 +61,6 @@ out/
 ### VS Code ###
 .vscode/
 /.claude/settings.local.json
+
+### Secrets ###
+src/main/resources/application.yml
