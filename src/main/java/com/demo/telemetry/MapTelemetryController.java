@@ -39,15 +39,15 @@ public class MapTelemetryController {
         String zoomLevel  = classifyZoom(zoom);
         String regionName = resolveRegionName(lat, lng, zoom);
 
-        log.atInfo()
-                .addKeyValue("event",      "map_view")
-                .addKeyValue("region",     regionName)
-                .addKeyValue("zoom_level", zoomLevel)
-                .addKeyValue("zoom_value", String.format("%.2f", zoom))
-                .addKeyValue("lat",        String.format("%.6f", lat))
-                .addKeyValue("lng",        String.format("%.6f", lng))
-                .addKeyValue("timestamp",  ZonedDateTime.now(ZoneId.of("Asia/Seoul")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z")))
-                .log("[MAP_TELEMETRY] region={} | zoom={} ({})", regionName, zoom, zoomLevel);
+        // log.atInfo()
+        //         .addKeyValue("event",      "map_view")
+        //         .addKeyValue("region",     regionName)
+        //         .addKeyValue("zoom_level", zoomLevel)
+        //         .addKeyValue("zoom_value", String.format("%.2f", zoom))
+        //         .addKeyValue("lat",        String.format("%.6f", lat))
+        //         .addKeyValue("lng",        String.format("%.6f", lng))
+        //         .addKeyValue("timestamp",  ZonedDateTime.now(ZoneId.of("Asia/Seoul")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z")))
+        //         .log("[MAP_TELEMETRY] region={} | zoom={} ({})", regionName, zoom, zoomLevel);
 
         return ResponseEntity.ok().build();
     }
