@@ -1,5 +1,6 @@
 package com.demo;
 
+import com.demo.flag.FlagUsageHook;
 import dev.openfeature.contrib.providers.flagd.FlagdOptions;
 import dev.openfeature.contrib.providers.flagd.FlagdProvider;
 import dev.openfeature.sdk.OpenFeatureAPI;
@@ -11,8 +12,11 @@ import org.springframework.context.annotation.Configuration;
 public class OpenFeatureBeans {
 
     @Bean
-    public OpenFeatureAPI openFeatureAPI() {
+    public OpenFeatureAPI openFeatureAPI(FlagUsageHook flagUsageHook) {
         final OpenFeatureAPI openFeatureAPI = OpenFeatureAPI.getInstance();
+
+        // 전역 Hook 등록 → 모든 flag 평가마다 OTel Counter 기록
+        openFeatureAPI.addHooks(flagUsageHook);
 
         try {
             FlagdProvider provider = new FlagdProvider(
