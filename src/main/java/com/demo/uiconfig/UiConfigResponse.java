@@ -7,13 +7,15 @@ public class UiConfigResponse {
     private String mapStyle;
     private int pitch;
     private int bearing;
+    private String mapboxToken;
 
-    public UiConfigResponse(String navigationMode, String themeMode, String mapStyle, int pitch, int bearing) {
+    public UiConfigResponse(String navigationMode, String themeMode, String mapStyle, int pitch, int bearing, String mapboxToken) {
         this.navigationMode = navigationMode;
         this.themeMode = themeMode;
         this.mapStyle = mapStyle;
         this.pitch = pitch;
         this.bearing = bearing;
+        this.mapboxToken = mapboxToken;
     }
 
     public String getNavigationMode() {
@@ -34,5 +36,9 @@ public class UiConfigResponse {
 
     public int getBearing() {
         return bearing;
+    }
+
+    public String getMapboxToken() {
+        return mapboxToken;
     }
 }

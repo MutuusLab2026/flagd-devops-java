@@ -321,7 +321,6 @@
 </footer>
 
 <script>
-    mapboxgl.accessToken = "pk.eyJ1IjoiaWJhZXN1eWVvbiIsImEiOiJjbW11bXl6dHoxczFrMnJvamRuZGlkeWsxIn0.UhoKIZQQRUOGhdjo5hhfng";
 
     /* ── 서울 중심 좌표 (위치 권한 거부 시 fallback) ── */
     const CENTER = [126.9780, 37.5665];
@@ -493,6 +492,7 @@
             updatePanel(data);
 
             if (!map) {
+                mapboxgl.accessToken = data.mapboxToken;
                 initMap(data);
             } else {
                 updateMap(data, prevData);
