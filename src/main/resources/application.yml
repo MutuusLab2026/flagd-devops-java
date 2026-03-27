@@ -1,3 +1,7 @@
 spring:
   application:
     name: flagd-devops-java
+
+nominatim:
+  base-url: https://nominatim.openstreetmap.org
+  user-agent: flagd-devops-java/1.0 (map-telemetry-demo)

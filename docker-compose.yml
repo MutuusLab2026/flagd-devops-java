@@ -12,3 +12,19 @@ services:
       - "8080:8080"
     depends_on:
       - flagd
+      - otel-collector
+    environment:
+      OTEL_SERVICE_NAME: flagd-devops-java
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRICS_EXPORTER: none
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    command: ["--config=/etc/otel/config.yml"]
+    volumes:
+      - ./otel/otel-collector-config.yml:/etc/otel/config.yml
+    ports:
+      - "4318:4318"
