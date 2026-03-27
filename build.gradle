@@ -30,6 +30,16 @@ dependencies {
 	implementation 'dev.openfeature:sdk:1.20.1'
 	implementation 'dev.openfeature.contrib.providers:flagd:0.12.0'
 
+	// ── OpenTelemetry ──────────────────────────────────────────────────────
+	implementation platform('io.opentelemetry:opentelemetry-bom:1.50.0')
+	implementation platform('io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom:2.20.0')
+
+	implementation 'io.opentelemetry:opentelemetry-sdk'
+	implementation 'io.opentelemetry:opentelemetry-sdk-extension-autoconfigure'
+	implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
+	implementation 'io.opentelemetry:opentelemetry-api-incubator:1.50.0-alpha'
+	implementation 'io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:2.20.0-alpha'
+
 }
 
 tasks.named('test') {
