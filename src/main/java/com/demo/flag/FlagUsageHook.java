@@ -26,8 +26,10 @@ public class FlagUsageHook implements Hook<Boolean> {
     private static final Logger log = LoggerFactory.getLogger(FlagUsageHook.class);
 
     private final LongCounter evaluationCounter;
+    private final FlagChangeListener flagChangeListener;
 
-    public FlagUsageHook(OpenTelemetrySdk openTelemetrySdk) {
+    public FlagUsageHook(OpenTelemetrySdk openTelemetrySdk, FlagChangeListener flagChangeListener) {
+        this.flagChangeListener = flagChangeListener;
         this.evaluationCounter = openTelemetrySdk
                 .getMeter("feature-flag-demo")
                 .counterBuilder("feature_flag.evaluation.count")
@@ -59,6 +61,8 @@ public class FlagUsageHook implements Hook<Boolean> {
                 AttributeKey.stringKey("flag.variant"), variant,
                 AttributeKey.stringKey("flag.value"),   String.valueOf(details.getValue())
         ));
+
+        flagChangeListener.updateCache(ctx.getFlagKey(), details.getValue());
     }
 
     /** flag 평가 실패 시에도 에러 카운트를 기록한다. */

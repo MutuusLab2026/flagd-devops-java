@@ -1,5 +1,6 @@
 package com.demo;
 
+import com.demo.flag.FlagChangeListener;
 import com.demo.flag.FlagUsageHook;
 import dev.openfeature.contrib.providers.flagd.FlagdOptions;
 import dev.openfeature.contrib.providers.flagd.FlagdProvider;
@@ -12,16 +13,16 @@ import org.springframework.context.annotation.Configuration;
 public class OpenFeatureBeans {
 
     @Bean
-    public OpenFeatureAPI openFeatureAPI(FlagUsageHook flagUsageHook) {
+    public OpenFeatureAPI openFeatureAPI(FlagUsageHook flagUsageHook, FlagChangeListener flagChangeListener) {
         final OpenFeatureAPI openFeatureAPI = OpenFeatureAPI.getInstance();
 
-        // 전역 Hook 등록 → 모든 flag 평가마다 OTel Counter 기록
         openFeatureAPI.addHooks(flagUsageHook);
+        openFeatureAPI.onProviderConfigurationChanged(flagChangeListener::onConfigurationChanged);
 
         try {
             FlagdProvider provider = new FlagdProvider(
                     FlagdOptions.builder()
-                            .host("flagd") // 도커 서비스명으로 같은 네트워크 내 컨테이너 직접 연결
+                            .host("flagd")
                             .port(8013)
                             .build()
             );
