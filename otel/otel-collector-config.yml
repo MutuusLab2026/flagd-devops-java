@@ -8,17 +8,24 @@ processors:
   batch:
     timeout: 5s
 
+  filter/metrics:
+    metrics:
+      exclude:
+        match_type: regexp
+        metric_names:
+          - "processedLogs"
+          - "queueSize"
+          - "otlp\\.exporter\\..*"
+
 exporters:
   debug:
-    verbosity: detailed
+    verbosity: normal
 
-  # Grafana/Prometheus 에서 스크랩할 수 있도록 metrics를 노출
-  # Prometheus가 localhost:8889/metrics 를 폴링한다
   prometheus:
     endpoint: "0.0.0.0:8889"
-    namespace: feature_flag        # 메트릭 앞에 feature_flag_ 접두사 붙음
+    namespace: feature_flag
     resource_to_telemetry_conversion:
-      enabled: true                # resource attribute 도 label로 변환
+      enabled: true
 
 service:
   pipelines:
@@ -29,5 +36,5 @@ service:
 
     metrics:
       receivers: [otlp]
-      processors: [batch]
+      processors: [batch, filter/metrics]
       exporters: [debug, prometheus]

@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: flagd/Dockerfile # 명시적 지정
     image: suyeonbae/flagd:latest
+    volumes:
+      - ./flags.flagd.json:/etc/flagd/flags.flagd.json
 
   app:
     build: .
@@ -21,6 +23,8 @@ services:
       OTEL_TRACES_EXPORTER: none
       OTEL_METRICS_EXPORTER: otlp
       OTEL_METRIC_EXPORT_INTERVAL: "15000"
+      FLAG_ENVIRONMENT: production
+      FLAG_PROJECT: flagd-devops-java
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.120.0
