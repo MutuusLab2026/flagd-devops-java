@@ -1,49 +1,89 @@
 package com.demo.flag;
 
+import dev.openfeature.sdk.EvaluationContext;
 import dev.openfeature.sdk.FlagEvaluationDetails;
 import dev.openfeature.sdk.Hook;
 import dev.openfeature.sdk.HookContext;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.LongHistogram;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * OpenFeature 전역 Hook.
  *
- * 모든 Boolean flag 평가가 끝날 때마다 {@code feature_flag.evaluation.count} 카운터를
- * 1씩 증가시킨다. OtelConfig 가 생성한 {@link OpenTelemetrySdk} Bean 을 직접 주입받아
- * No-Op 반환 문제를 방지한다.
+ * 모든 Boolean flag 평가가 끝날 때마다 {@code evaluation.count} 카운터와
+ * {@code evaluation.latency} 히스토그램을 기록한다.
  */
 @Component
 public class FlagUsageHook implements Hook<Boolean> {
 
     private static final Logger log = LoggerFactory.getLogger(FlagUsageHook.class);
 
-    private final LongCounter evaluationCounter;
+    // [3번 latency] before/after 사이 경과 시간을 스레드 안전하게 전달
+    private static final ThreadLocal<Long> startTimeNs = new ThreadLocal<>();
+
+    private final LongCounter   evaluationCounter;
+    private final LongHistogram latencyHistogram;
     private final FlagChangeListener flagChangeListener;
 
-    public FlagUsageHook(OpenTelemetrySdk openTelemetrySdk, FlagChangeListener flagChangeListener) {
+    // [2번 environment] FLAG_ENVIRONMENT 환경변수에서 주입
+    private final String environment;
+
+    // [3번 app version] APP_VERSION 환경변수에서 주입
+    private final String appVersion;
+
+    public FlagUsageHook(
+            OpenTelemetrySdk openTelemetrySdk,
+            FlagChangeListener flagChangeListener,
+            @Value("${flag.environment:production}") String environment,
+            @Value("${app.version:unknown}") String appVersion
+    ) {
         this.flagChangeListener = flagChangeListener;
-        this.evaluationCounter = openTelemetrySdk
-                .getMeter("feature-flag-demo")  // 이 Hook이 속한 계측 라이브러리(Meter)의 논리적 이름
-                // [지표] evaluation.count
-                //   - 타입: Counter (단조 증가, 재시작 시 0으로 초기화)
-                //   - 의미: flag 평가가 일어날 때마다 1씩 누적되는 총 호출 횟수
-                //   - Prometheus 노출 이름: feature_flag_evaluation_count_total
-                //     (OTel Collector namespace "feature_flag" + OTel 원본 이름 + Prometheus _total 접미사)
-                //   - 활용: rate(…[1m]) 으로 초당 평가 요청 수, increase(…[5m]) 으로 구간 내 총 호출 수 파악
+        this.environment        = environment;
+        this.appVersion         = appVersion;
+
+        var meter = openTelemetrySdk.getMeter("feature-flag-demo");
+
+        // [지표] evaluation.count
+        //   - 타입: Counter (단조 증가, 재시작 시 0으로 초기화)
+        //   - 의미: flag 평가가 일어날 때마다 1씩 누적되는 총 호출 횟수
+        //   - Prometheus 노출 이름: feature_flag_evaluation_count_total
+        //   - 활용: rate(…[1m]) 으로 초당 평가 요청 수, increase(…[5m]) 으로 구간 내 총 호출 수 파악
+        this.evaluationCounter = meter
                 .counterBuilder("evaluation.count")
                 .setDescription("Feature flag evaluation count by flag key and variant")
-                .setUnit("1")  // 단위 없음(횟수)
+                .setUnit("1")
                 .build();
 
-        log.info("[FlagUsageHook] OTel counter initialized: feature_flag.evaluation.count");
+        // [3번 latency] evaluation.latency
+        //   - 타입: Histogram (분포 측정)
+        //   - 의미: flag 평가 1회에 걸린 시간 (ms)
+        //   - Prometheus 노출 이름: feature_flag_evaluation_latency_*
+        //   - 활용: 특정 flag·환경에서 평가 지연 집중 여부 감지, SLO 설계
+        this.latencyHistogram = meter
+                .histogramBuilder("evaluation.latency")
+                .ofLongs()
+                .setDescription("Flag evaluation latency in milliseconds")
+                .setUnit("ms")
+                .build();
+
+        log.info("[FlagUsageHook] OTel counter/histogram initialized");
+    }
+
+    // [3번 latency] 평가 시작 시각 기록
+    @Override
+    public Optional<EvaluationContext> before(HookContext<Boolean> ctx, Map<String, Object> hints) {
+        startTimeNs.set(System.nanoTime());
+        return Optional.empty();
     }
 
     /**
@@ -59,32 +99,65 @@ public class FlagUsageHook implements Hook<Boolean> {
                 ? details.getVariant()
                 : (Boolean.TRUE.equals(details.getValue()) ? "on" : "off");
 
-        log.debug("[FlagUsageHook] flag={} variant={} value={}",
-                ctx.getFlagKey(), variant, details.getValue());
+        // [3번 reason] 평가 결과 상세 사유
+        //   - 활용: FALLBACK·DEFAULT 급증 시 Unleash 연결 이상 또는 rule 설정 오류 의심
+        String reason = Optional.ofNullable(details.getReason())
+                .filter(r -> !r.isBlank())
+                .orElse("UNKNOWN");
 
-        evaluationCounter.add(1, Attributes.of(
-                // [라벨] flag.key
-                //   - 평가된 flag의 식별자 (예: "navigation-3d", "night-mode", "welcome-message")
+        // [2번 userId / 3번 user.key] EvaluationContext의 targeting key에서 사용자 식별자 추출
+        //   - 주의: 유니크한 userId마다 새 시계열이 생성되어 고카디널리티 문제 발생 가능
+        //           프로덕션에서는 userId 대신 세그먼트·그룹 단위 사용 권장
+        String userId = Optional.ofNullable(ctx.getCtx())
+                .map(EvaluationContext::getTargetingKey)
+                .filter(k -> k != null && !k.isBlank())
+                .orElse("anonymous");
+
+        log.debug("[FlagUsageHook] flag={} variant={} reason={} user={}",
+                ctx.getFlagKey(), variant, reason, userId);
+
+        // Attributes.of()는 최대 6쌍 제한 → 7개 이상은 builder() 사용
+        Attributes attrs = Attributes.builder()
+                // [지표] flag.key — 평가된 flag 식별자
                 //   - 활용: sum by(flag_key) 로 flag별 호출 빈도 비교
-                AttributeKey.stringKey("flag.key"),     ctx.getFlagKey(),
+                .put("flag.key",         ctx.getFlagKey())
 
-                // [라벨] flag.variant
-                //   - Unleash가 반환한 variant 이름 (예: "on", "off")
-                //   - variant가 null이면 boolean 결과값을 "on"/"off"로 변환하여 사용
-                //   - 활용: sum by(flag_variant) 로 on/off 분포 비율 확인 → 점진적 롤아웃 진행률 모니터링
-                AttributeKey.stringKey("flag.variant"), variant,
+                // [지표] flag.variant — 반환된 variant 이름 (on/off)
+                //   - 활용: on/off 분포 비율로 롤아웃 진행률 모니터링
+                .put("flag.variant",     variant)
 
-                // [라벨] flag.value
-                //   - 평가 결과의 boolean 문자열 표현 ("true" 또는 "false")
-                //   - flag.variant와 거의 동일 정보지만, variant가 커스텀 이름일 때 실제 반환값을 확인하는 용도
-                //   - 활용: flag.variant="on"이지만 flag.value="false"인 케이스가 있다면 설정 불일치 감지
-                AttributeKey.stringKey("flag.value"),   String.valueOf(details.getValue())
-        ));
+                // [지표] flag.value — boolean 결과값 문자열
+                //   - 활용: variant와 value 불일치 케이스 감지
+                .put("flag.value",       String.valueOf(details.getValue()))
+
+                // [3번 reason] flag.reason — 평가 결과 상세 사유
+                //   - 예: TARGETING_MATCH, DEFAULT, DISABLED, FALLBACK, UNKNOWN
+                .put("flag.reason",      reason)
+
+                // [2번 environment] flag.environment — 평가가 발생한 환경
+                //   - FLAG_ENVIRONMENT 환경변수에서 주입 (prod/dev 구분)
+                //   - 활용: prod vs dev 트래픽 비교, 환경별 rollout 상태 점검
+                .put("flag.environment", environment)
+
+                // [3번 app version] app.version — 애플리케이션 버전
+                //   - APP_VERSION 환경변수에서 주입
+                //   - 활용: SDK 업그레이드 전후 평가 패턴 비교
+                .put("app.version",      appVersion)
+
+                // [2번 userId / 3번 user.key] user.id — 평가 요청 사용자 식별자
+                //   - EvaluationContext targetingKey에서 추출
+                .put("user.id",          userId)
+                .build();
+
+        evaluationCounter.add(1, attrs);
+
+        // [3번 latency] 평가 지연 시간 기록
+        recordLatency(ctx.getFlagKey(), variant, false);
 
         flagChangeListener.updateCache(ctx.getFlagKey(), details.getValue());
     }
 
-    /** flag 평가 실패 시에도 에러 카운트를 기록한다. */
+    /** flag 평가 실패 시에도 에러 카운트와 latency를 기록한다. */
     @Override
     public void error(HookContext<Boolean> ctx,
                       Exception error,
@@ -92,18 +165,49 @@ public class FlagUsageHook implements Hook<Boolean> {
 
         log.warn("[FlagUsageHook] flag={} evaluation error: {}", ctx.getFlagKey(), error.getMessage());
 
-        evaluationCounter.add(1, Attributes.of(
+        // Attributes.of()는 최대 6쌍 제한 → 7개 이상은 builder() 사용
+        evaluationCounter.add(1, Attributes.builder()
                 // [라벨] flag.key — 에러가 발생한 flag 식별자
-                AttributeKey.stringKey("flag.key"),     ctx.getFlagKey(),
+                .put("flag.key",         ctx.getFlagKey())
 
                 // [라벨] flag.variant = "error"
                 //   - Unleash 연결 실패, 타임아웃, flag 미정의 등 평가 자체가 불가능한 경우
                 //   - 활용: flag_variant="error" 건수를 알림 조건으로 설정 → Unleash 장애 감지
-                AttributeKey.stringKey("flag.variant"), "error",
+                .put("flag.variant",     "error")
 
                 // [라벨] flag.value = "error"
-                //   - 에러 상황이므로 실제 반환값 없음을 명시
-                AttributeKey.stringKey("flag.value"),   "error"
+                .put("flag.value",       "error")
+
+                // [3번 reason] 에러 사유
+                .put("flag.reason",      "ERROR")
+
+                // [2번 environment] 에러 발생 환경
+                .put("flag.environment", environment)
+
+                // [3번 app version]
+                .put("app.version",      appVersion)
+
+                .put("user.id",          "anonymous")
+                .build());
+
+        // [3번 latency] 에러 케이스도 latency 기록
+        recordLatency(ctx.getFlagKey(), "error", true);
+    }
+
+    /** before()에서 기록한 시작 시각과 현재 시각의 차이를 Histogram에 기록한다. */
+    private void recordLatency(String flagKey, String variant, boolean isError) {
+        Long start = startTimeNs.get();
+        startTimeNs.remove();
+
+        if (start == null) return;
+
+        long latencyMs = (System.nanoTime() - start) / 1_000_000;
+
+        latencyHistogram.record(latencyMs, Attributes.of(
+                AttributeKey.stringKey("flag.key"),         flagKey,
+                AttributeKey.stringKey("flag.variant"),     variant,
+                AttributeKey.stringKey("flag.environment"), environment,
+                AttributeKey.booleanKey("error"),           isError
         ));
     }
 }
