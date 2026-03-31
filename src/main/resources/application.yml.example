@@ -12,3 +12,12 @@ mapbox:
 unleash:
   server-url: ${UNLEASH_SERVER_URL:http://localhost:4242/api}
   client-token: ${UNLEASH_CLIENT_TOKEN:}
+  # Admin API token — Unleash UI > API Access에서 발급
+  # docker-compose 환경에서는 UNLEASH_ADMIN_TOKEN 환경변수로 주입
+  # docker-compose 환경: *:*.unleash-insecure-admin-token
+  admin-token: ${UNLEASH_ADMIN_TOKEN:}
+
+# 애플리케이션 버전 — FlagUsageHook의 app.version attribute에 사용
+# docker-compose 환경에서는 APP_VERSION 환경변수로 주입
+app:
+  version: ${APP_VERSION:unknown}

@@ -23,9 +23,15 @@ exporters:
 
   prometheus:
     endpoint: "0.0.0.0:8889"
-    namespace: feature_flag
+    namespace: feature_flag        # 메트릭 앞에 feature_flag_ 접두사 붙음
     resource_to_telemetry_conversion:
-      enabled: true
+      enabled: true                # resource attribute 도 label로 변환
+
+  # Tempo로 trace 전송 (OTLP gRPC)
+  otlp/tempo:
+    endpoint: "tempo:4317"
+    tls:
+      insecure: true
 
 service:
   pipelines:
@@ -38,3 +44,9 @@ service:
       receivers: [otlp]
       processors: [batch, filter/metrics]
       exporters: [debug, prometheus]
+
+    # trace → Tempo로 전송하여 Grafana에서 시각화
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug, otlp/tempo]
