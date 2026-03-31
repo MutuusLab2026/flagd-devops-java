@@ -1,11 +1,40 @@
 services:
-  flagd:
-    build:
-      context: .
-      dockerfile: flagd/Dockerfile # 명시적 지정
-    image: suyeonbae/flagd:latest
+
+  # Unleash가 flag 상태를 저장하는 DB
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: unleash
+      POSTGRES_USER: unleash
+      POSTGRES_PASSWORD: unleash
     volumes:
-      - ./flags.flagd.json:/etc/flagd/flags.flagd.json
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unleash"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Feature flag 관리 서버 (UI: http://localhost:4242)
+  # 초기 로그인: admin / unleash4all
+  unleash:
+    image: unleashorg/unleash-server:6
+    ports:
+      - "4242:4242"
+    environment:
+      DATABASE_URL: postgresql://unleash:unleash@postgres/unleash
+      DATABASE_SSL: "false"
+      # 서버 기동 시 자동 생성되는 client API token
+      # app 서비스가 이 값으로 Unleash에 연결한다
+      INIT_CLIENT_API_TOKENS: "*:development.unleash-insecure-client-token"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:4242/health || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 15
 
   app:
     build: .
@@ -13,9 +42,15 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      - flagd
-      - otel-collector
+      unleash:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
     environment:
+      # Unleash 연결 정보
+      UNLEASH_SERVER_URL: http://unleash:4242/api
+      UNLEASH_CLIENT_TOKEN: "*:development.unleash-insecure-client-token"
+      # OTel 설정 (기존 유지)
       OTEL_SERVICE_NAME: flagd-devops-java
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
@@ -23,6 +58,7 @@ services:
       OTEL_TRACES_EXPORTER: none
       OTEL_METRICS_EXPORTER: otlp
       OTEL_METRIC_EXPORT_INTERVAL: "15000"
+      # FlagChangeListener에서 변경 로그에 포함할 메타데이터
       FLAG_ENVIRONMENT: production
       FLAG_PROJECT: flagd-devops-java
 
@@ -33,4 +69,33 @@ services:
       - ./otel/otel-collector-config.yml:/etc/otel/config.yml
     ports:
       - "4318:4318"
-      - "8889:8889"  # Prometheus scrape endpoint (otel-collector → Grafana)
+      - "8889:8889"  # Prometheus scrape endpoint (otel-collector → Prometheus)
+
+  # OTel Collector가 노출한 :8889/metrics 를 15초마다 스크랩
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=7d"  # 7일치 데이터 보관
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"  # Prometheus UI: http://localhost:9090
+
+  # Grafana 대시보드 (datasource, dashboard 자동 프로비저닝)
+  grafana:
+    image: grafana/grafana:11.6.0
+    ports:
+      - "3000:3000"  # Grafana UI: http://localhost:3000 (admin/admin)
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres-data:   # Unleash flag 데이터 영속화
+  prometheus-data: # Prometheus 시계열 데이터 영속화
+  grafana-data:    # Grafana 대시보드·설정 영속화

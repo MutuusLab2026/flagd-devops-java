@@ -1,0 +1,151 @@
+{
+  "title": "Feature Flag Dashboard",
+  "uid": "feature-flags",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Flag별 초당 평가 요청 수",
+      "description": "rate() 로 계산한 초당 flag 평가 횟수. 폴링 주기(5초)와 활성 사용자 수를 반영.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 8 },
+      "targets": [
+        {
+          "expr": "rate(feature_flag_evaluation_count_total[1m])",
+          "legendFormat": "{{flag_key}} / {{flag_variant}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "lineWidth": 2 }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "navigation-3d on/off 분포",
+      "description": "앱 시작 이후 누적 평가 횟수 기준 on/off 비율. Unleash에서 토글 변경 시 비율이 달라짐.",
+      "type": "piechart",
+      "gridPos": { "x": 0, "y": 8, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "feature_flag_evaluation_count_total{flag_key=\"navigation-3d\"}",
+          "legendFormat": "{{flag_variant}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "night-mode on/off 분포",
+      "description": "앱 시작 이후 누적 평가 횟수 기준 on/off 비율.",
+      "type": "piechart",
+      "gridPos": { "x": 8, "y": 8, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "feature_flag_evaluation_count_total{flag_key=\"night-mode\"}",
+          "legendFormat": "{{flag_variant}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "welcome-message on/off 분포",
+      "description": "/hello 엔드포인트 직접 호출 시에만 평가됨. 폴링 대상이 아니라 횟수가 적음.",
+      "type": "piechart",
+      "gridPos": { "x": 16, "y": 8, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "feature_flag_evaluation_count_total{flag_key=\"welcome-message\"}",
+          "legendFormat": "{{flag_variant}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Flag 평가 에러 수",
+      "description": "Unleash 연결 실패·타임아웃 등 평가 자체가 불가능한 경우. 0이 정상. 값이 올라가면 Unleash 장애 의심.",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 16, "w": 8, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"error\"}) or vector(0)",
+          "legendFormat": "에러 횟수",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          },
+          "mappings": []
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "OTel 메트릭 전송 성공률",
+      "description": "seen 대비 exported 비율. 1(100%)이 정상. 낮아지면 OTel Collector → Prometheus 파이프라인 이상.",
+      "type": "stat",
+      "gridPos": { "x": 8, "y": 16, "w": 8, "h": 4 },
+      "targets": [
+        {
+          "expr": "feature_flag_otlp_exporter_exported_total{type=\"metric\"} / feature_flag_otlp_exporter_seen_total{type=\"metric\"}",
+          "legendFormat": "전송 성공률",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Flag별 누적 평가 횟수",
+      "description": "앱 시작 이후 flag·variant 조합별 총 평가 횟수. 어떤 flag가 가장 자주 평가되는지 파악.",
+      "type": "bargauge",
+      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 8 },
+      "targets": [
+        {
+          "expr": "feature_flag_evaluation_count_total",
+          "legendFormat": "{{flag_key}} / {{flag_variant}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          }
+        }
+      },
+      "options": {
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+apiVersion: 1
+
+providers:
+  - name: 'feature-flags'
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
