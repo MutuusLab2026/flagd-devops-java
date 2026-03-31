@@ -8,3 +8,7 @@ nominatim:
 
 mapbox:
   access-token: YOUR_MAPBOX_TOKEN_HERE
+
+unleash:
+  server-url: ${UNLEASH_SERVER_URL:http://localhost:4242/api}
+  client-token: ${UNLEASH_CLIENT_TOKEN:}
