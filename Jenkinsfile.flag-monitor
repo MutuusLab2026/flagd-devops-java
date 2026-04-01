@@ -1,0 +1,74 @@
+// ============================================================
+// Jenkinsfile.flag-monitor
+//
+// flag 코드 참조 모니터링 전용 파이프라인.
+// 기존 배포 파이프라인과 독립적으로 주기적으로 실행된다.
+//
+// 스케줄: 매일 오전 9시 (cron 설정 변경 가능)
+// ============================================================
+
+pipeline {
+    agent any
+
+    triggers {
+        // 매일 오전 9시 실행
+        cron('0 9 * * *')
+    }
+
+    environment {
+        UNLEASH_URL        = 'http://localhost:4242'
+        UNLEASH_ADMIN_TOKEN = credentials('unleash-admin-token') // Jenkins Credentials에 등록
+        SOURCE_DIR         = './src'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Flag Reference Check') {
+            steps {
+                sh '''
+                    chmod +x scripts/check-flag-references.sh
+                    UNLEASH_URL=$UNLEASH_URL \
+                    UNLEASH_ADMIN_TOKEN=$UNLEASH_ADMIN_TOKEN \
+                    SOURCE_DIR=$SOURCE_DIR \
+                    bash scripts/check-flag-references.sh
+                '''
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                // 기존 SonarQube 분석 실행
+                // sonar.projectKey, sonar.host.url 등은 sonar-project.properties 또는 Jenkins 설정 참조
+                withSonarQubeEnv('SonarQube') {
+                    sh './gradlew sonar'
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                // SonarQube Quality Gate 통과 여부 확인
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+    }
+
+    post {
+        failure {
+            // 실패 시 알림 (Slack, 이메일 등 환경에 맞게 수정)
+            echo "Flag 모니터링 실패 - ORPHAN flag 또는 SonarQube Quality Gate 미통과"
+            // slackSend channel: '#flag-alerts', message: "Flag 모니터링 실패: ${env.BUILD_URL}"
+        }
+        success {
+            echo "Flag 모니터링 완료 - 이상 없음"
+        }
+    }
+}
