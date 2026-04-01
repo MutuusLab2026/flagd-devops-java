@@ -233,14 +233,81 @@
       ]
     },
 
-    { "id": 50, "type": "row", "gridPos": { "x": 0, "y": 62, "w": 24, "h": 1 }, "title": "버전 / 배포 추적" },
+    { "id": 70, "type": "row", "gridPos": { "x": 0, "y": 62, "w": 24, "h": 1 }, "title": "코드 참조 분석 (Flag Cleanup)" },
+
+    {
+      "id": 71,
+      "title": "ORPHAN Flag 수 (코드 잔존)",
+      "description": "Unleash에서 삭제됐지만 코드에 아직 남아있는 flag 수. 0이 정상. 값이 있으면 해당 flag를 코드에서 제거해야 한다. Jenkins flag-monitor 파이프라인 실행 후 갱신된다.",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 63, "w": 6, "h": 4 },
+      "targets": [{ "expr": "flag_orphan_count", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] }
+        }
+      }
+    },
+    {
+      "id": 72,
+      "title": "UNUSED Flag 수 (dead flag 후보)",
+      "description": "Unleash에 등록돼 있지만 코드에서 참조되지 않는 flag 수. 값이 높으면 Unleash에서 아카이브 처리할 후보가 많다는 의미다.",
+      "type": "stat",
+      "gridPos": { "x": 6, "y": 63, "w": 6, "h": 4 },
+      "targets": [{ "expr": "flag_unused_count", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }] }
+        }
+      }
+    },
+    {
+      "id": 73,
+      "title": "ORPHAN Flag 목록",
+      "description": "코드에 잔존하는 삭제된 flag 목록. 각 flag별로 코드에서 제거 작업이 필요하다.",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 67, "w": 12, "h": 6 },
+      "targets": [{ "expr": "flag_orphan_info", "refId": "A", "instant": true }],
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Value": true, "job": true, "instance": true },
+            "renameByName": { "flag_key": "Flag (코드 정리 필요)" }
+          }
+        }
+      ]
+    },
+    {
+      "id": 74,
+      "title": "UNUSED Flag 목록",
+      "description": "Unleash에 있으나 코드에서 참조되지 않는 flag 목록. Unleash에서 아카이브 또는 삭제 검토 대상이다.",
+      "type": "table",
+      "gridPos": { "x": 12, "y": 67, "w": 12, "h": 6 },
+      "targets": [{ "expr": "flag_unused_info", "refId": "A", "instant": true }],
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Value": true, "job": true, "instance": true },
+            "renameByName": { "flag_key": "Flag (아카이브 검토)" }
+          }
+        }
+      ]
+    },
+
+    { "id": 50, "type": "row", "gridPos": { "x": 0, "y": 73, "w": 24, "h": 1 }, "title": "버전 / 배포 추적" },
 
     {
       "id": 51,
       "title": "App version별 평가 요청 추이",
       "description": "버전별 초당 평가 요청 수. 새 버전 배포 시 구버전 트래픽이 줄고 신버전이 늘어나는 패턴을 확인한다. 두 버전이 동시에 트래픽을 받는 구간에서 평가 결과나 latency 차이가 있다면 버전 간 동작 차이를 의심한다.",
       "type": "timeseries",
-      "gridPos": { "x": 0, "y": 63, "w": 14, "h": 8 },
+      "gridPos": { "x": 0, "y": 74, "w": 14, "h": 8 },
       "targets": [{ "expr": "sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version)", "legendFormat": "v{{app_version}}", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "reqps" } }
     },
@@ -249,7 +316,7 @@
       "title": "App version별 에러 비율",
       "description": "버전별 평가 에러 비율. 특정 버전에서만 에러가 집중된다면 해당 버전의 SDK 설정 오류나 연결 문제를 의심한다. SDK 업그레이드 전후 비교에도 활용 가능.",
       "type": "timeseries",
-      "gridPos": { "x": 14, "y": 63, "w": 10, "h": 8 },
+      "gridPos": { "x": 14, "y": 74, "w": 10, "h": 8 },
       "targets": [{ "expr": "(sum(rate(feature_flag_evaluation_count_total{flag_variant=\"error\"}[1m])) by (app_version) or (sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version) * 0)) / sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version)", "legendFormat": "v{{app_version}} 에러율", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "percentunit" } }
     }
