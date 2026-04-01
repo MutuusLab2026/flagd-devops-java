@@ -5,3 +5,8 @@ scrape_configs:
   - job_name: 'flagd-devops-java'
     static_configs:
       - targets: ['otel-collector:8889']  # OTel Collector Prometheus exporter
+
+  - job_name: 'pushgateway'
+    honor_labels: true                    # 스크립트가 지정한 라벨 유지
+    static_configs:
+      - targets: ['pushgateway:9091']     # Jenkins 스크립트가 push하는 엔드포인트

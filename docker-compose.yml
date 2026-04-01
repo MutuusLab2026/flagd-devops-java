@@ -79,6 +79,12 @@ services:
       - "4318:4318"
       - "8889:8889"  # Prometheus scrape endpoint (otel-collector → Prometheus)
 
+  # 외부 스크립트(Jenkins) → Prometheus 메트릭 수신용 게이트웨이
+  pushgateway:
+    image: prom/pushgateway:v1.7.0
+    ports:
+      - "9091:9091"  # 스크립트가 메트릭을 push하는 엔드포인트
+
   # OTel Collector가 노출한 :8889/metrics 를 15초마다 스크랩
   prometheus:
     image: prom/prometheus:v3.2.1
