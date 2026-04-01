@@ -5,3 +5,11 @@ spring:
 nominatim:
   base-url: https://nominatim.openstreetmap.org
   user-agent: flagd-devops-java/1.0 (map-telemetry-demo)
+
+mapbox:
+  access-token: pk.eyJ1IjoiaWJhZXN1eWVvbiIsImEiOiJjbW11bXl6dHoxczFrMnJvamRuZGlkeWsxIn0.UhoKIZQQRUOGhdjo5hhfng
+
+unleash:
+  # docker-compose 환경변수에서 주입. 로컬 직접 실행 시 기본값 사용
+  server-url: ${UNLEASH_SERVER_URL:http://localhost:4242/api}
+  client-token: ${UNLEASH_CLIENT_TOKEN:}
