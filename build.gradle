@@ -56,10 +56,11 @@ jacocoTestReport {
 	}
 }
 
-sonarqube {
+sonar {
 	properties {
 		property "sonar.projectKey", "flagd-devops-java"
 		property "sonar.host.url", "http://localhost:9000"
+		property "sonar.login", "2663b33904ea1608f266c65274330579f36e944b"
 		property "sonar.coverage.jacoco.xmlReportPaths", "build/reports/jacoco/test/jacocoTestReport.xml"
 	}
 }
