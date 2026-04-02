@@ -33,7 +33,7 @@ echo "[1/3] Unleash에서 flag 목록 조회 중..."
 
 RESPONSE=$(curl -s \
   -H "Authorization: $UNLEASH_ADMIN_TOKEN" \
-  "$UNLEASH_URL/api/admin/features")
+  "$UNLEASH_URL/api/admin/projects/default/features")
 
 # API 오류 체크 ("features" 키가 없으면 에러 응답)
 if ! echo "$RESPONSE" | grep -q '"features"'; then

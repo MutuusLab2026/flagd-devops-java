@@ -47,7 +47,7 @@ pipeline {
                 withSonarQubeEnv('SonarQube-server') {
                     bat '''
                         echo Running SonarQube analysis
-                        gradlew.bat sonarqube ^
+                        gradlew.bat sonar ^
                           -Dsonar.host.url=%SONAR_HOST_URL% ^
                           -Dsonar.token=%SONAR_AUTH_TOKEN%
                     '''
