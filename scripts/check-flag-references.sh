@@ -47,10 +47,13 @@ if ! echo "$RESPONSE" | grep -q '"features"'; then
   exit 1
 fi
 
-# features 배열에서 flag name만 추출 (environment name 등 중첩 필드 제외)
-# features 배열의 각 객체에서 첫 번째 "name" 필드만 추출
+# features 배열에서 flag name만 추출
+# feature 객체: "name" 뒤에 "createdAt" 존재
+# environment 객체: "name" 뒤에 "enabled" 존재 → 이걸로 구분
 UNLEASH_FLAGS=$(echo "$RESPONSE" \
-  | grep -o '"features":\[[^]]*\]' \
+  | tr '{' '\n' \
+  | grep '"name"' \
+  | grep '"createdAt"' \
   | grep -o '"name":"[^"]*"' \
   | sed 's/"name":"//;s/"//' \
   | sort -u)
