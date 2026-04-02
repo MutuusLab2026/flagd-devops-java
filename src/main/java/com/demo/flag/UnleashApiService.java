@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Unleash Admin API 클라이언트.
@@ -42,11 +44,11 @@ public class UnleashApiService {
                     .retrieve()
                     .body(UnleashFeatureResponse.class);
 
-            if (response == null) return List.of();
-
-            return response.getTags().stream()
+            return Optional.ofNullable(response)
+                    .stream()
+                    .flatMap(r -> r.getTags().stream())
                     .map(UnleashFeatureResponse.Tag::getValue)
-                    .toList();
+                    .collect(Collectors.toList());
         } catch (Exception e) {
             log.debug("[UnleashApiService] tag 조회 실패 — flag={}: {}", flagKey, e.getMessage());
             return List.of();
