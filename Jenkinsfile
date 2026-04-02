@@ -31,11 +31,13 @@ pipeline {
             }
         }
 
-        stage('Flag Reference Check') {
+        stage('Start Unleash') {
             steps {
                 bat '''
-                    "C:\\Program Files\\Git\\bin\\bash.exe" -c ^
-                    "UNLEASH_URL=%UNLEASH_URL% UNLEASH_ADMIN_TOKEN=%UNLEASH_ADMIN_TOKEN% SOURCE_DIR=%SOURCE_DIR% bash scripts/check-flag-references.sh"
+                    echo Unleash 및 DB 기동 중...
+                    docker compose up -d postgres unleash
+                    echo Unleash 헬스체크 대기 중 (30초)...
+                    ping -n 31 127.0.0.1 > nul
                 '''
             }
         }
@@ -50,6 +52,15 @@ pipeline {
                           -Dsonar.token=%SONAR_AUTH_TOKEN%
                     '''
                 }
+            }
+        }
+
+        stage('Flag Reference Check') {
+            steps {
+                bat '''
+                    "C:\\Program Files\\Git\\bin\\bash.exe" -c ^
+                    "UNLEASH_URL=%UNLEASH_URL% UNLEASH_ADMIN_TOKEN=%UNLEASH_ADMIN_TOKEN% SOURCE_DIR=%SOURCE_DIR% bash scripts/check-flag-references.sh"
+                '''
             }
         }
 
@@ -91,9 +102,8 @@ pipeline {
         stage('Deploy') {
             steps {
                 bat '''
-                    docker compose down
                     docker pull %APP_IMAGE%
-                    docker compose up -d --force-recreate
+                    docker compose up -d --force-recreate app
                     docker ps
                 '''
             }
