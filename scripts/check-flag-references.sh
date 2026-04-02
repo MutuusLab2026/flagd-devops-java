@@ -47,11 +47,13 @@ if ! echo "$RESPONSE" | grep -q '"features"'; then
   exit 1
 fi
 
-# "features" 배열 안의 name만 추출 (에러 응답의 name 필드 혼입 방지)
+# features 배열에서 flag name만 추출 (environment name 등 중첩 필드 제외)
+# features 배열의 각 객체에서 첫 번째 "name" 필드만 추출
 UNLEASH_FLAGS=$(echo "$RESPONSE" \
-  | sed 's/.*"features":\[//' \
+  | grep -o '"features":\[[^]]*\]' \
   | grep -o '"name":"[^"]*"' \
-  | sed 's/"name":"//;s/"//')
+  | sed 's/"name":"//;s/"//' \
+  | sort -u)
 
 if [ -z "$UNLEASH_FLAGS" ]; then
   echo "ERROR: Unleash에 등록된 flag가 없습니다."
@@ -65,8 +67,8 @@ echo "$UNLEASH_FLAGS" | while read -r flag; do echo "  - $flag"; done
 echo ""
 echo "[2/3] 소스코드에서 flag 참조 스캔 중..."
 
-# getBooleanValue("flag-name") 패턴 추출
-CODE_FLAGS=$(grep -rn 'getBooleanValue\s*(\s*"[^"]*"' "$SOURCE_DIR" \
+# getBooleanValue("flag-name") 패턴 추출 (테스트 코드 제외)
+CODE_FLAGS=$(grep -rn 'getBooleanValue\s*(\s*"[^"]*"' "$SOURCE_DIR/main" \
   | grep -o '"[^"]*"' \
   | tr -d '"' \
   | sort -u)
