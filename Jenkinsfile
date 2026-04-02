@@ -106,6 +106,7 @@ pipeline {
             steps {
                 bat '''
                     docker pull %APP_IMAGE%
+                    docker compose up -d
                     docker compose up -d --force-recreate app
                     docker ps
                 '''
