@@ -85,8 +85,11 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                bat "docker build -t %APP_IMAGE% ."
-                bat "docker images"
+                withCredentials([usernamePassword(credentialsId: 'Docker-Token', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    bat 'cmd /c "echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin"'
+                    bat "docker build -t %APP_IMAGE% ."
+                    bat "docker images"
+                }
             }
         }
 
