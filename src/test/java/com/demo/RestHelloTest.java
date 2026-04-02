@@ -26,29 +26,25 @@ class RestHelloTest {
         restHello = new RestHello(openFeatureAPI);
     }
 
+    // welcome-message 플래그가 true일 때 환영 메시지를 반환한다
     @Test
-    void getHello_shouldReturnWelcomeMessage_whenFeatureFlagIsTrue() {
-        // given
+    void getHello_success() {
         when(openFeatureAPI.getClient()).thenReturn(client);
         when(client.getBooleanValue("welcome-message", false)).thenReturn(true);
 
-        // when
         String result = restHello.getHello();
 
-        // then
         assertEquals("Hello, welcome to this OpenFeature-enabled website!", result);
     }
 
+    // welcome-message 플래그가 false일 때 기본 인사말을 반환한다
     @Test
-    void getHello_shouldReturnDefaultHello_whenFeatureFlagIsFalse() {
-        // given
+    void getHello_fail() {
         when(openFeatureAPI.getClient()).thenReturn(client);
         when(client.getBooleanValue("welcome-message", false)).thenReturn(false);
 
-        // when
         String result = restHello.getHello();
 
-        // then
         assertEquals("Hello!", result);
     }
 }
