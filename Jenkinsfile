@@ -66,7 +66,7 @@ pipeline {
 
         stage('Quality Gate') {
             steps {
-                timeout(time: 1, unit: 'MINUTES') {
+                timeout(time: 3, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
                 }
             }
@@ -86,7 +86,7 @@ pipeline {
         stage('Docker Build') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'Docker-Token', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
-                    bat 'cmd /c "echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin"'
+                    bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
                     bat "docker build -t %APP_IMAGE% ."
                     bat "docker images"
                 }
@@ -96,7 +96,7 @@ pipeline {
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'Docker-Token', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
-                    bat 'cmd /c "echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin"'
+                    bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
                     bat "docker push %APP_IMAGE%"
                 }
             }
