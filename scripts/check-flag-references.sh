@@ -31,14 +31,30 @@ echo "======================================"
 echo ""
 echo "[1/3] Unleash에서 flag 목록 조회 중..."
 
-UNLEASH_FLAGS=$(curl -s \
+RESPONSE=$(curl -s \
   -H "Authorization: $UNLEASH_ADMIN_TOKEN" \
-  "$UNLEASH_URL/api/admin/features" \
+  "$UNLEASH_URL/api/admin/features")
+
+# API 오류 체크 ("features" 키가 없으면 에러 응답)
+if ! echo "$RESPONSE" | grep -q '"features"'; then
+  echo "ERROR: Unleash API 오류 응답:"
+  echo "$RESPONSE"
+  echo ""
+  echo "확인 사항:"
+  echo "  1. Docker가 실행 중인지 확인: docker ps | grep unleash"
+  echo "  2. Unleash URL 확인: $UNLEASH_URL"
+  echo "  3. Admin Token 확인"
+  exit 1
+fi
+
+# "features" 배열 안의 name만 추출 (에러 응답의 name 필드 혼입 방지)
+UNLEASH_FLAGS=$(echo "$RESPONSE" \
+  | sed 's/.*"features":\[//' \
   | grep -o '"name":"[^"]*"' \
   | sed 's/"name":"//;s/"//')
 
 if [ -z "$UNLEASH_FLAGS" ]; then
-  echo "ERROR: Unleash flag 목록 조회 실패. URL과 토큰을 확인하세요."
+  echo "ERROR: Unleash에 등록된 flag가 없습니다."
   exit 1
 fi
 
