@@ -16,9 +16,10 @@ pipeline {
     }
 
     environment {
-        UNLEASH_URL        = 'http://localhost:4242'
+        UNLEASH_URL        = 'http://unleash:4242'
         UNLEASH_ADMIN_TOKEN = credentials('unleash-admin-token') // Jenkins Credentials에 등록
         SOURCE_DIR         = './src'
+        PUSHGATEWAY_URL    = 'http://pushgateway:9091'
     }
 
     stages {
@@ -36,6 +37,7 @@ pipeline {
                     UNLEASH_URL=$UNLEASH_URL \
                     UNLEASH_ADMIN_TOKEN=$UNLEASH_ADMIN_TOKEN \
                     SOURCE_DIR=$SOURCE_DIR \
+                    PUSHGATEWAY_URL=$PUSHGATEWAY_URL \
                     bash scripts/check-flag-references.sh
                 '''
             }
