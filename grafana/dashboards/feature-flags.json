@@ -300,14 +300,89 @@
       ]
     },
 
-    { "id": 50, "type": "row", "gridPos": { "x": 0, "y": 73, "w": 24, "h": 1 }, "title": "버전 / 배포 추적" },
+    { "id": 85, "type": "row", "gridPos": { "x": 0, "y": 73, "w": 24, "h": 1 }, "title": "실험 & 비즈니스 지표" },
+
+    {
+      "id": 86,
+      "title": "이벤트 발생률 (flag variant별)",
+      "description": "flag variant를 받은 사용자에게서 발생한 비즈니스 이벤트 초당 발생률. on variant와 off variant 간 이벤트 발생 패턴 차이로 rollout 효과를 실시간 확인한다.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 74, "w": 24, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(feature_flag_business_event_count_total[1m])) by (flag_key, flag_variant, event_type)",
+          "legendFormat": "{{flag_key}} / {{flag_variant}} / {{event_type}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "lineWidth": 2 } } }
+    },
+    {
+      "id": 87,
+      "title": "Variant별 전환율 (conversion / 노출)",
+      "description": "flag 평가(노출) 대비 conversion 이벤트 발생 비율. on variant의 전환율이 off보다 높으면 rollout을 계속 진행할 근거가 된다. 반대라면 rollout 중단을 검토한다.",
+      "type": "bargauge",
+      "gridPos": { "x": 0, "y": 82, "w": 12, "h": 6 },
+      "targets": [
+        {
+          "expr": "sum(feature_flag_business_event_count_total{event_type=\"conversion\"}) by (flag_key, flag_variant) / sum(feature_flag_evaluation_count_total) by (flag_key, flag_variant)",
+          "legendFormat": "{{flag_key}} / {{flag_variant}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit", "min": 0,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }, { "color": "green", "value": 0.05 }, { "color": "yellow", "value": 0.2 }] }
+        }
+      },
+      "options": { "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 88,
+      "title": "이벤트 유형별 누적 수 (flag_key별)",
+      "description": "click·view·purchase·signup·conversion 각 이벤트가 어떤 flag에서 얼마나 발생했는지 비교. 특정 flag 활성화 후 purchase가 늘었다면 해당 기능의 비즈니스 효과로 볼 수 있다.",
+      "type": "barchart",
+      "gridPos": { "x": 12, "y": 82, "w": 12, "h": 6 },
+      "targets": [
+        {
+          "expr": "sum(feature_flag_business_event_count_total) by (event_type, flag_key)",
+          "legendFormat": "{{flag_key}} / {{event_type}}",
+          "refId": "A"
+        }
+      ],
+      "options": { "orientation": "vertical" },
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "id": 89,
+      "title": "노출 대비 결과 이벤트 수 (시계열)",
+      "description": "flag 평가(노출)와 비즈니스 이벤트(결과)를 함께 표시. 노출은 많은데 이벤트가 적으면 기능이 전환에 기여하지 못하는 신호다. 두 선의 비율 변화로 rollout 효과를 시간축으로 추적한다.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 88, "w": 24, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(feature_flag_evaluation_count_total[1m])) by (flag_key, flag_variant)",
+          "legendFormat": "[노출] {{flag_key}} / {{flag_variant}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(feature_flag_business_event_count_total[1m])) by (flag_key, flag_variant)",
+          "legendFormat": "[결과] {{flag_key}} / {{flag_variant}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "lineWidth": 2 } } }
+    },
+
+    { "id": 50, "type": "row", "gridPos": { "x": 0, "y": 96, "w": 24, "h": 1 }, "title": "버전 / 배포 추적" },
 
     {
       "id": 51,
       "title": "App version별 평가 요청 추이",
       "description": "버전별 초당 평가 요청 수. 새 버전 배포 시 구버전 트래픽이 줄고 신버전이 늘어나는 패턴을 확인한다. 두 버전이 동시에 트래픽을 받는 구간에서 평가 결과나 latency 차이가 있다면 버전 간 동작 차이를 의심한다.",
       "type": "timeseries",
-      "gridPos": { "x": 0, "y": 74, "w": 14, "h": 8 },
+      "gridPos": { "x": 0, "y": 97, "w": 14, "h": 8 },
       "targets": [{ "expr": "sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version)", "legendFormat": "v{{app_version}}", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "reqps" } }
     },
@@ -316,7 +391,7 @@
       "title": "App version별 에러 비율",
       "description": "버전별 평가 에러 비율. 특정 버전에서만 에러가 집중된다면 해당 버전의 SDK 설정 오류나 연결 문제를 의심한다. SDK 업그레이드 전후 비교에도 활용 가능.",
       "type": "timeseries",
-      "gridPos": { "x": 14, "y": 74, "w": 10, "h": 8 },
+      "gridPos": { "x": 14, "y": 97, "w": 10, "h": 8 },
       "targets": [{ "expr": "(sum(rate(feature_flag_evaluation_count_total{flag_variant=\"error\"}[1m])) by (app_version) or (sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version) * 0)) / sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version)", "legendFormat": "v{{app_version}} 에러율", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "percentunit" } }
     }
