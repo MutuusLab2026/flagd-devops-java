@@ -78,7 +78,7 @@
       "title": "Flag별 평가 현황",
       "description": "flag별 on 횟수·off 횟수·on 비율을 한 테이블로 표시. on 비율이 100%에 가까우면 flag 제거 후 하드코딩 정리 시점. flag가 추가·삭제되면 자동 반영된다.",
       "type": "table",
-      "gridPos": { "x": 0, "y": 14, "w": 24, "h": 8 },
+      "gridPos": { "x": 0, "y": 14, "w": 24, "h": 5 },
       "targets": [
         {
           "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key) or (sum(feature_flag_evaluation_count_total) by (flag_key) * 0)",
@@ -115,6 +115,14 @@
           }
         },
         {
+          "id": "calculateField",
+          "options": {
+            "alias": "Off 비율",
+            "mode": "binaryOperation",
+            "binary": { "left": "Off 횟수", "operator": "/", "right": "Total" }
+          }
+        },
+        {
           "id": "organize",
           "options": { "excludeByName": { "Total": true } }
         }
@@ -147,6 +155,28 @@
           },
           {
             "matcher": { "id": "byName", "options": "On 비율" },
+            "properties": [
+              { "id": "unit", "value": "percentunit" },
+              { "id": "custom.displayMode", "value": "gradient-gauge" },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 1 },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "blue", "value": null },
+                    { "color": "green", "value": 0.3 },
+                    { "color": "yellow", "value": 0.7 },
+                    { "color": "red", "value": 0.95 }
+                  ]
+                }
+              },
+              { "id": "color", "value": { "mode": "thresholds" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Off 비율" },
             "properties": [
               { "id": "unit", "value": "percentunit" },
               { "id": "custom.displayMode", "value": "gradient-gauge" },
@@ -294,7 +324,7 @@
       "title": "ORPHAN Flag 목록",
       "description": "코드에 잔존하는 삭제된 flag 목록. 각 flag별로 코드에서 제거 작업이 필요하다.",
       "type": "table",
-      "gridPos": { "x": 0, "y": 59, "w": 12, "h": 6 },
+      "gridPos": { "x": 0, "y": 59, "w": 6, "h": 6 },
       "targets": [{ "expr": "flag_orphan_info", "refId": "A", "instant": true, "format": "table" }],
       "fieldConfig": {
         "defaults": {
@@ -341,7 +371,7 @@
       "title": "UNUSED Flag 목록",
       "description": "Unleash에 있으나 코드에서 참조되지 않는 flag 목록. Unleash에서 아카이브 또는 삭제 검토 대상이다.",
       "type": "table",
-      "gridPos": { "x": 12, "y": 59, "w": 12, "h": 6 },
+      "gridPos": { "x": 6, "y": 59, "w": 6, "h": 6 },
       "targets": [{ "expr": "flag_unused_info", "refId": "A", "instant": true, "format": "table" }],
       "fieldConfig": {
         "defaults": {
