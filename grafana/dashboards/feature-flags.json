@@ -75,27 +75,13 @@
 
     {
       "id": 11,
-      "title": "navigation-3d on/off 분포",
-      "description": "누적 평가 기준 on/off 비율. 점진적 롤아웃 중이라면 on 비율이 시간에 따라 증가해야 한다. 급격한 변화는 Unleash에서 토글이 바뀌었음을 의미한다.",
-      "type": "piechart",
-      "gridPos": { "x": 0, "y": 14, "w": 8, "h": 8 },
-      "targets": [{ "expr": "sum(feature_flag_evaluation_count_total{flag_key=\"navigation-3d\"}) by (flag_variant)", "legendFormat": "{{flag_variant}}", "refId": "A" }]
-    },
-    {
-      "id": 12,
-      "title": "night-mode on/off 분포",
-      "description": "누적 평가 기준 on/off 비율. off 비율이 갑자기 높아지면 설정 변경 또는 fallback 발생을 의심한다.",
-      "type": "piechart",
-      "gridPos": { "x": 8, "y": 14, "w": 8, "h": 8 },
-      "targets": [{ "expr": "sum(feature_flag_evaluation_count_total{flag_key=\"night-mode\"}) by (flag_variant)", "legendFormat": "{{flag_variant}}", "refId": "A" }]
-    },
-    {
-      "id": 13,
-      "title": "welcome-message on/off 분포",
-      "description": "/hello 엔드포인트 직접 호출 시에만 평가됨. 다른 flag 대비 횟수가 현저히 적은 것이 정상.",
-      "type": "piechart",
-      "gridPos": { "x": 16, "y": 14, "w": 8, "h": 8 },
-      "targets": [{ "expr": "sum(feature_flag_evaluation_count_total{flag_key=\"welcome-message\"}) by (flag_variant)", "legendFormat": "{{flag_variant}}", "refId": "A" }]
+      "title": "Flag별 on/off 분포",
+      "description": "전체 flag의 누적 평가 기준 on/off 비율. flag가 추가·삭제되면 자동으로 반영된다. 특정 flag의 on 비율이 급격히 변하면 Unleash에서 토글이 바뀌었거나 fallback이 발생한 것.",
+      "type": "barchart",
+      "gridPos": { "x": 0, "y": 14, "w": 24, "h": 8 },
+      "targets": [{ "expr": "sum(feature_flag_evaluation_count_total) by (flag_key, flag_variant)", "legendFormat": "{{flag_key}} / {{flag_variant}}", "refId": "A" }],
+      "options": { "orientation": "vertical" },
+      "fieldConfig": { "defaults": { "unit": "short" } }
     },
     {
       "id": 21,
