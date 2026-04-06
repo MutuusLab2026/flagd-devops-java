@@ -80,9 +80,9 @@
       "type": "table",
       "gridPos": { "x": 0, "y": 14, "w": 24, "h": 8 },
       "targets": [
-        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key)", "legendFormat": "on", "refId": "A", "instant": true },
-        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"off\"}) by (flag_key)", "legendFormat": "off", "refId": "B", "instant": true },
-        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key) / sum(feature_flag_evaluation_count_total) by (flag_key)", "legendFormat": "on_rate", "refId": "C", "instant": true }
+        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key)", "refId": "A", "instant": true },
+        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"off\"}) by (flag_key)", "refId": "B", "instant": true },
+        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key) / sum(feature_flag_evaluation_count_total) by (flag_key)", "refId": "C", "instant": true }
       ],
       "transformations": [
         { "id": "merge" },
