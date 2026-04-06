@@ -86,12 +86,12 @@
       ],
       "transformations": [
         { "id": "labelsToFields", "options": { "mode": "columns" } },
-        { "id": "merge" },
+        { "id": "joinByField", "options": { "byField": "flag_key" } },
         {
           "id": "organize",
           "options": {
-            "excludeByName": { "Time": true, "job": true, "instance": true },
-            "renameByName": { "flag_key": "Flag", "Value #A": "On 횟수", "Value #B": "Off 횟수", "Value #C": "On 비율" }
+            "excludeByName": { "Time": true, "Time 1": true, "Time 2": true },
+            "renameByName": { "flag_key": "Flag", "Value": "On 횟수", "Value 1": "Off 횟수", "Value 2": "On 비율" }
           }
         }
       ],
