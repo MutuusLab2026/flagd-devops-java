@@ -75,43 +75,40 @@
 
     {
       "id": 11,
-      "title": "Flag별 on/off 분포",
-      "description": "전체 flag의 누적 평가 기준 on/off 비율. flag가 추가·삭제되면 자동으로 반영된다. 특정 flag의 on 비율이 급격히 변하면 Unleash에서 토글이 바뀌었거나 fallback이 발생한 것.",
-      "type": "barchart",
+      "title": "Flag별 평가 현황",
+      "description": "flag별 on 횟수·off 횟수·on 비율을 한 테이블로 표시. on 비율이 100%에 가까우면 flag 제거 후 하드코딩 정리 시점. flag가 추가·삭제되면 자동 반영된다.",
+      "type": "table",
       "gridPos": { "x": 0, "y": 14, "w": 24, "h": 8 },
-      "targets": [{ "expr": "sum(feature_flag_evaluation_count_total) by (flag_key, flag_variant)", "legendFormat": "{{flag_key}} / {{flag_variant}}", "refId": "A" }],
-      "options": { "orientation": "vertical" },
-      "fieldConfig": { "defaults": { "unit": "short" } }
+      "targets": [
+        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key)", "legendFormat": "on", "refId": "A", "instant": true },
+        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"off\"}) by (flag_key)", "legendFormat": "off", "refId": "B", "instant": true },
+        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key) / sum(feature_flag_evaluation_count_total) by (flag_key)", "legendFormat": "on_rate", "refId": "C", "instant": true }
+      ],
+      "transformations": [
+        { "id": "merge" },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "job": true, "instance": true },
+            "renameByName": { "flag_key": "Flag", "Value #A": "On 횟수", "Value #B": "Off 횟수", "Value #C": "On 비율" }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short" },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "On 비율" }, "properties": [{ "id": "unit", "value": "percentunit" }] }
+        ]
+      }
     },
-    {
-      "id": 21,
-      "title": "Reason별 평가 분포",
-      "description": "TARGETING_MATCH는 정상 rule 매칭, DEFAULT·DISABLED는 설정 미비 또는 비활성화, FALLBACK·ERROR는 Unleash 연결 문제. FALLBACK 비율이 높아지면 즉시 확인 필요.",
-      "type": "barchart",
-      "gridPos": { "x": 0, "y": 22, "w": 12, "h": 8 },
-      "targets": [{ "expr": "sum(feature_flag_evaluation_count_total) by (flag_reason)", "legendFormat": "{{flag_reason}}", "refId": "A" }],
-      "options": { "orientation": "vertical" },
-      "fieldConfig": { "defaults": { "unit": "short" } }
-    },
-    {
-      "id": 22,
-      "title": "Flag별 Reason 분포",
-      "description": "특정 flag에서만 FALLBACK이 집중된다면 해당 flag의 rule 설정 오류나 타겟팅 조건 문제를 의심한다.",
-      "type": "barchart",
-      "gridPos": { "x": 12, "y": 22, "w": 12, "h": 8 },
-      "targets": [{ "expr": "sum(feature_flag_evaluation_count_total) by (flag_key, flag_reason)", "legendFormat": "{{flag_key}} / {{flag_reason}}", "refId": "A" }],
-      "options": { "orientation": "vertical" },
-      "fieldConfig": { "defaults": { "unit": "short" } }
-    },
-
-    { "id": 30, "type": "row", "gridPos": { "x": 0, "y": 30, "w": 24, "h": 1 }, "title": "성능 모니터링" },
+    { "id": 30, "type": "row", "gridPos": { "x": 0, "y": 22, "w": 24, "h": 1 }, "title": "성능 모니터링" },
 
     {
       "id": 31,
       "title": "Flag 평가 지연 시간 (p50 / p95 / p99)",
       "description": "flag 평가에 걸리는 시간의 백분위수. Unleash 서버 응답이 느려지면 p99가 먼저 상승한다. SLO 설정 시 p95 기준 임계값 권장.",
       "type": "timeseries",
-      "gridPos": { "x": 0, "y": 31, "w": 14, "h": 8 },
+      "gridPos": { "x": 0, "y": 23, "w": 24, "h": 8 },
       "targets": [
         { "expr": "histogram_quantile(0.50, sum(rate(feature_flag_evaluation_latency_milliseconds_bucket[5m])) by (le))", "legendFormat": "p50", "refId": "A" },
         { "expr": "histogram_quantile(0.95, sum(rate(feature_flag_evaluation_latency_milliseconds_bucket[5m])) by (le))", "legendFormat": "p95", "refId": "B" },
@@ -120,26 +117,11 @@
       "fieldConfig": { "defaults": { "unit": "ms", "custom": { "lineWidth": 2 } } }
     },
     {
-      "id": 32,
-      "title": "Flag별 p95 평가 지연",
-      "description": "특정 flag만 느리다면 해당 flag의 targeting rule이 복잡하거나 처리 경로에 문제가 있을 수 있다.",
-      "type": "bargauge",
-      "gridPos": { "x": 14, "y": 31, "w": 10, "h": 8 },
-      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(feature_flag_evaluation_latency_milliseconds_bucket[5m])) by (le, flag_key))", "legendFormat": "{{flag_key}}", "refId": "A" }],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 50 }, { "color": "red", "value": 200 }] }
-        }
-      },
-      "options": { "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } }
-    },
-    {
       "id": 33,
       "title": "정상 vs 에러 평가 지연 비교",
       "description": "에러 케이스의 latency가 정상보다 유의미하게 높다면 타임아웃 후 에러가 반환되는 것. 낮다면 즉시 실패(fast fail)하는 상황이다.",
       "type": "timeseries",
-      "gridPos": { "x": 0, "y": 39, "w": 24, "h": 8 },
+      "gridPos": { "x": 0, "y": 31, "w": 24, "h": 8 },
       "targets": [
         { "expr": "histogram_quantile(0.95, sum(rate(feature_flag_evaluation_latency_milliseconds_bucket{error=\"false\"}[5m])) by (le))", "legendFormat": "정상 p95", "refId": "A" },
         { "expr": "histogram_quantile(0.95, sum(rate(feature_flag_evaluation_latency_milliseconds_bucket{error=\"true\"}[5m])) by (le))", "legendFormat": "에러 p95", "refId": "B" }
@@ -147,25 +129,25 @@
       "fieldConfig": { "defaults": { "unit": "ms" } }
     },
 
-    { "id": 40, "type": "row", "gridPos": { "x": 0, "y": 47, "w": 24, "h": 1 }, "title": "사용량 & 생명주기" },
+    { "id": 40, "type": "row", "gridPos": { "x": 0, "y": 39, "w": 24, "h": 1 }, "title": "사용량 & 생명주기" },
 
     {
       "id": 41,
       "title": "Flag별 누적 평가 횟수",
       "description": "앱 시작 이후 flag별 총 평가 횟수. 오랫동안 증가하지 않는 flag는 dormant 후보다.",
       "type": "bargauge",
-      "gridPos": { "x": 0, "y": 48, "w": 8, "h": 8 },
+      "gridPos": { "x": 0, "y": 40, "w": 12, "h": 8 },
       "targets": [{ "expr": "sum(feature_flag_evaluation_count_total) by (flag_key)", "legendFormat": "{{flag_key}}", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } } },
       "options": { "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } }
     },
     {
       "id": 61,
-      "title": "최근 24시간 Flag별 평가량",
-      "description": "지난 24시간 flag별 평가 횟수. 0이거나 현저히 낮은 flag는 아카이브 후보다. 배포 후 특정 flag가 0이면 해당 코드 경로가 실행되지 않고 있다는 신호.",
+      "title": "Flag별 평가량",
+      "description": "선택한 시간 범위 내 flag별 평가 횟수. 우상단 시간 범위 설정(예: Last 30m / Last 24h)에 따라 자동으로 반영된다. 0이거나 현저히 낮은 flag는 아카이브 후보다. 배포 후 특정 flag가 0이면 해당 코드 경로가 실행되지 않고 있다는 신호.",
       "type": "bargauge",
-      "gridPos": { "x": 8, "y": 48, "w": 8, "h": 8 },
-      "targets": [{ "expr": "sum(increase(feature_flag_evaluation_count_total[24h])) by (flag_key)", "legendFormat": "{{flag_key}}", "refId": "A" }],
+      "gridPos": { "x": 12, "y": 40, "w": 12, "h": 8 },
+      "targets": [{ "expr": "sum(increase(feature_flag_evaluation_count_total[$__range])) by (flag_key)", "legendFormat": "{{flag_key}}", "refId": "A" }],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -175,26 +157,11 @@
       "options": { "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } }
     },
     {
-      "id": 62,
-      "title": "Flag On 비율 (Rollout Rate)",
-      "description": "전체 평가 중 on이 반환된 비율. 100%에 가까우면 flag를 제거하고 코드를 하드코딩으로 정리할 수 있는 시점. 0%에 가까우면 반대로 비활성화가 고정된 상태.",
-      "type": "bargauge",
-      "gridPos": { "x": 16, "y": 48, "w": 8, "h": 8 },
-      "targets": [{ "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key) / sum(feature_flag_evaluation_count_total) by (flag_key)", "legendFormat": "{{flag_key}}", "refId": "A" }],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit", "min": 0, "max": 1,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }, { "color": "yellow", "value": 0.95 }, { "color": "red", "value": 1.0 }] }
-        }
-      },
-      "options": { "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } }
-    },
-    {
       "id": 42,
       "title": "최근 5분간 Flag별 평가 증가량",
       "description": "5분 구간 내 flag별 신규 평가 건수. 배포 후 특정 flag의 평가량이 갑자기 0이 되면 해당 코드 경로가 실행되지 않고 있음을 의미한다.",
       "type": "bargauge",
-      "gridPos": { "x": 0, "y": 56, "w": 12, "h": 6 },
+      "gridPos": { "x": 0, "y": 48, "w": 12, "h": 6 },
       "targets": [{ "expr": "sum(increase(feature_flag_evaluation_count_total[5m])) by (flag_key)", "legendFormat": "{{flag_key}}", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "short" } },
       "options": { "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } }
@@ -204,7 +171,7 @@
       "title": "마지막 Toggle 시점",
       "description": "FlagChangeListener가 감지한 가장 최근 toggle 이벤트의 발생 시각. 앱 실행 중 발생한 변경만 기록된다. 값이 오래될수록 장기간 고정된 상태로 코드 제거 또는 아카이브 검토 대상이다.",
       "type": "table",
-      "gridPos": { "x": 12, "y": 56, "w": 12, "h": 6 },
+      "gridPos": { "x": 12, "y": 48, "w": 12, "h": 6 },
       "targets": [{ "expr": "feature_flag_last_toggle_timestamp_seconds * 1000", "legendFormat": "{{flag_key}}", "refId": "A", "instant": true }],
       "fieldConfig": { "defaults": { "unit": "dateTimeAsLocal" } },
       "options": { "sortBy": [{ "displayName": "Value", "desc": true }] },
@@ -219,14 +186,14 @@
       ]
     },
 
-    { "id": 70, "type": "row", "gridPos": { "x": 0, "y": 62, "w": 24, "h": 1 }, "title": "코드 참조 분석 (Flag Cleanup)" },
+    { "id": 70, "type": "row", "gridPos": { "x": 0, "y": 54, "w": 24, "h": 1 }, "title": "코드 참조 분석 (Flag Cleanup)" },
 
     {
       "id": 71,
       "title": "ORPHAN Flag 수 (코드 잔존)",
       "description": "Unleash에서 삭제됐지만 코드에 아직 남아있는 flag 수. 0이 정상. 값이 있으면 해당 flag를 코드에서 제거해야 한다. Jenkins flag-monitor 파이프라인 실행 후 갱신된다.",
       "type": "stat",
-      "gridPos": { "x": 0, "y": 63, "w": 6, "h": 4 },
+      "gridPos": { "x": 0, "y": 55, "w": 6, "h": 4 },
       "targets": [{ "expr": "flag_orphan_count", "refId": "A" }],
       "fieldConfig": {
         "defaults": {
@@ -240,7 +207,7 @@
       "title": "UNUSED Flag 수 (dead flag 후보)",
       "description": "Unleash에 등록돼 있지만 코드에서 참조되지 않는 flag 수. 값이 높으면 Unleash에서 아카이브 처리할 후보가 많다는 의미다.",
       "type": "stat",
-      "gridPos": { "x": 6, "y": 63, "w": 6, "h": 4 },
+      "gridPos": { "x": 6, "y": 55, "w": 6, "h": 4 },
       "targets": [{ "expr": "flag_unused_count", "refId": "A" }],
       "fieldConfig": {
         "defaults": {
@@ -254,7 +221,7 @@
       "title": "ORPHAN Flag 목록",
       "description": "코드에 잔존하는 삭제된 flag 목록. 각 flag별로 코드에서 제거 작업이 필요하다.",
       "type": "table",
-      "gridPos": { "x": 0, "y": 67, "w": 12, "h": 6 },
+      "gridPos": { "x": 0, "y": 59, "w": 12, "h": 6 },
       "targets": [{ "expr": "flag_orphan_info", "refId": "A", "instant": true }],
       "fieldConfig": { "defaults": { "unit": "short" } },
       "transformations": [
@@ -272,7 +239,7 @@
       "title": "UNUSED Flag 목록",
       "description": "Unleash에 있으나 코드에서 참조되지 않는 flag 목록. Unleash에서 아카이브 또는 삭제 검토 대상이다.",
       "type": "table",
-      "gridPos": { "x": 12, "y": 67, "w": 12, "h": 6 },
+      "gridPos": { "x": 12, "y": 59, "w": 12, "h": 6 },
       "targets": [{ "expr": "flag_unused_info", "refId": "A", "instant": true }],
       "fieldConfig": { "defaults": { "unit": "short" } },
       "transformations": [
@@ -286,14 +253,14 @@
       ]
     },
 
-    { "id": 85, "type": "row", "gridPos": { "x": 0, "y": 73, "w": 24, "h": 1 }, "title": "실험 & 비즈니스 지표" },
+    { "id": 85, "type": "row", "gridPos": { "x": 0, "y": 65, "w": 24, "h": 1 }, "title": "실험 & 비즈니스 지표" },
 
     {
       "id": 86,
       "title": "이벤트 발생률 (flag variant별)",
       "description": "flag variant를 받은 사용자에게서 발생한 비즈니스 이벤트 초당 발생률. on variant와 off variant 간 이벤트 발생 패턴 차이로 rollout 효과를 실시간 확인한다.",
       "type": "timeseries",
-      "gridPos": { "x": 0, "y": 74, "w": 24, "h": 8 },
+      "gridPos": { "x": 0, "y": 66, "w": 24, "h": 8 },
       "targets": [
         {
           "expr": "sum(rate(feature_flag_business_event_count_total[1m])) by (flag_key, flag_variant, event_type)",
@@ -308,7 +275,7 @@
       "title": "Variant별 전환율 (conversion / 노출)",
       "description": "flag 평가(노출) 대비 conversion 이벤트 발생 비율. on variant의 전환율이 off보다 높으면 rollout을 계속 진행할 근거가 된다. 반대라면 rollout 중단을 검토한다.",
       "type": "bargauge",
-      "gridPos": { "x": 0, "y": 82, "w": 12, "h": 6 },
+      "gridPos": { "x": 0, "y": 74, "w": 12, "h": 6 },
       "targets": [
         {
           "expr": "sum(feature_flag_business_event_count_total{event_type=\"conversion\"}) by (flag_key, flag_variant) / sum(feature_flag_evaluation_count_total) by (flag_key, flag_variant)",
@@ -329,7 +296,7 @@
       "title": "이벤트 유형별 누적 수 (flag_key별)",
       "description": "click·view·purchase·signup·conversion 각 이벤트가 어떤 flag에서 얼마나 발생했는지 비교. 특정 flag 활성화 후 purchase가 늘었다면 해당 기능의 비즈니스 효과로 볼 수 있다.",
       "type": "barchart",
-      "gridPos": { "x": 12, "y": 82, "w": 12, "h": 6 },
+      "gridPos": { "x": 12, "y": 74, "w": 12, "h": 6 },
       "targets": [
         {
           "expr": "sum(feature_flag_business_event_count_total) by (event_type, flag_key)",
@@ -345,7 +312,7 @@
       "title": "노출 대비 결과 이벤트 수 (시계열)",
       "description": "flag 평가(노출)와 비즈니스 이벤트(결과)를 함께 표시. 노출은 많은데 이벤트가 적으면 기능이 전환에 기여하지 못하는 신호다. 두 선의 비율 변화로 rollout 효과를 시간축으로 추적한다.",
       "type": "timeseries",
-      "gridPos": { "x": 0, "y": 88, "w": 24, "h": 8 },
+      "gridPos": { "x": 0, "y": 80, "w": 24, "h": 8 },
       "targets": [
         {
           "expr": "sum(rate(feature_flag_evaluation_count_total[1m])) by (flag_key, flag_variant)",
@@ -361,14 +328,14 @@
       "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "lineWidth": 2 } } }
     },
 
-    { "id": 50, "type": "row", "gridPos": { "x": 0, "y": 96, "w": 24, "h": 1 }, "title": "버전 / 배포 추적" },
+    { "id": 50, "type": "row", "gridPos": { "x": 0, "y": 88, "w": 24, "h": 1 }, "title": "버전 / 배포 추적" },
 
     {
       "id": 51,
       "title": "App version별 평가 요청 추이",
       "description": "버전별 초당 평가 요청 수. 새 버전 배포 시 구버전 트래픽이 줄고 신버전이 늘어나는 패턴을 확인한다. 두 버전이 동시에 트래픽을 받는 구간에서 평가 결과나 latency 차이가 있다면 버전 간 동작 차이를 의심한다.",
       "type": "timeseries",
-      "gridPos": { "x": 0, "y": 97, "w": 14, "h": 8 },
+      "gridPos": { "x": 0, "y": 89, "w": 14, "h": 8 },
       "targets": [{ "expr": "sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version)", "legendFormat": "v{{app_version}}", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "reqps" } }
     },
@@ -377,7 +344,7 @@
       "title": "App version별 에러 비율",
       "description": "버전별 평가 에러 비율. 특정 버전에서만 에러가 집중된다면 해당 버전의 SDK 설정 오류나 연결 문제를 의심한다. SDK 업그레이드 전후 비교에도 활용 가능.",
       "type": "timeseries",
-      "gridPos": { "x": 14, "y": 97, "w": 10, "h": 8 },
+      "gridPos": { "x": 14, "y": 89, "w": 10, "h": 8 },
       "targets": [{ "expr": "(sum(rate(feature_flag_evaluation_count_total{flag_variant=\"error\"}[1m])) by (app_version) or (sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version) * 0)) / sum(rate(feature_flag_evaluation_count_total[1m])) by (app_version)", "legendFormat": "v{{app_version}} 에러율", "refId": "A" }],
       "fieldConfig": { "defaults": { "unit": "percentunit" } }
     }
