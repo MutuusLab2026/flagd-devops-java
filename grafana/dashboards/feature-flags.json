@@ -82,21 +82,20 @@
       "targets": [
         {
           "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key) or (sum(feature_flag_evaluation_count_total) by (flag_key) * 0)",
-          "refId": "A", "instant": true
+          "refId": "A", "instant": true, "format": "table"
         },
         {
           "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"off\"}) by (flag_key) or (sum(feature_flag_evaluation_count_total) by (flag_key) * 0)",
-          "refId": "B", "instant": true
+          "refId": "B", "instant": true, "format": "table"
         }
       ],
       "transformations": [
-        { "id": "labelsToFields", "options": { "mode": "columns" } },
-        { "id": "filterFieldsByName", "options": { "include": { "names": ["flag_key", "Value"] } } },
         { "id": "joinByField", "options": { "byField": "flag_key", "mode": "outer" } },
         {
           "id": "organize",
           "options": {
-            "renameByName": { "flag_key": "Flag", "Value": "On 횟수", "Value 1": "Off 횟수" }
+            "excludeByName": { "Time": true, "Time 1": true },
+            "renameByName": { "flag_key": "Flag", "Value #A": "On 횟수", "Value #B": "Off 횟수" }
           }
         },
         {
@@ -296,7 +295,7 @@
       "description": "코드에 잔존하는 삭제된 flag 목록. 각 flag별로 코드에서 제거 작업이 필요하다.",
       "type": "table",
       "gridPos": { "x": 0, "y": 59, "w": 12, "h": 6 },
-      "targets": [{ "expr": "flag_orphan_info", "refId": "A", "instant": true }],
+      "targets": [{ "expr": "flag_orphan_info", "refId": "A", "instant": true, "format": "table" }],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -327,11 +326,10 @@
         "sortBy": [{ "displayName": "Flag Key", "desc": false }]
       },
       "transformations": [
-        { "id": "labelsToFields", "options": { "mode": "columns" } },
         {
           "id": "organize",
           "options": {
-            "excludeByName": { "Time": true, "job": true, "instance": true, "Value": true },
+            "excludeByName": { "Time": true, "__name__": true, "job": true, "instance": true, "Value": true },
             "renameByName": { "flag_key": "Flag Key" },
             "indexByName": { "flag_key": 0 }
           }
@@ -344,7 +342,7 @@
       "description": "Unleash에 있으나 코드에서 참조되지 않는 flag 목록. Unleash에서 아카이브 또는 삭제 검토 대상이다.",
       "type": "table",
       "gridPos": { "x": 12, "y": 59, "w": 12, "h": 6 },
-      "targets": [{ "expr": "flag_unused_info", "refId": "A", "instant": true }],
+      "targets": [{ "expr": "flag_unused_info", "refId": "A", "instant": true, "format": "table" }],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -375,11 +373,10 @@
         "sortBy": [{ "displayName": "Flag Key", "desc": false }]
       },
       "transformations": [
-        { "id": "labelsToFields", "options": { "mode": "columns" } },
         {
           "id": "organize",
           "options": {
-            "excludeByName": { "Time": true, "job": true, "instance": true, "Value": true },
+            "excludeByName": { "Time": true, "__name__": true, "job": true, "instance": true, "Value": true },
             "renameByName": { "flag_key": "Flag Key" },
             "indexByName": { "flag_key": 0 }
           }
