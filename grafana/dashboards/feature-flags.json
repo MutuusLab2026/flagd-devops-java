@@ -80,26 +80,99 @@
       "type": "table",
       "gridPos": { "x": 0, "y": 14, "w": 24, "h": 8 },
       "targets": [
-        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key)", "refId": "A", "instant": true },
-        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"off\"}) by (flag_key)", "refId": "B", "instant": true },
-        { "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key) / sum(feature_flag_evaluation_count_total) by (flag_key)", "refId": "C", "instant": true }
+        {
+          "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"on\"}) by (flag_key) or (sum(feature_flag_evaluation_count_total) by (flag_key) * 0)",
+          "refId": "A", "instant": true
+        },
+        {
+          "expr": "sum(feature_flag_evaluation_count_total{flag_variant=\"off\"}) by (flag_key) or (sum(feature_flag_evaluation_count_total) by (flag_key) * 0)",
+          "refId": "B", "instant": true
+        }
       ],
       "transformations": [
         { "id": "labelsToFields", "options": { "mode": "columns" } },
-        { "id": "joinByField", "options": { "byField": "flag_key" } },
+        { "id": "filterFieldsByName", "options": { "include": { "names": ["flag_key", "Value"] } } },
+        { "id": "joinByField", "options": { "byField": "flag_key", "mode": "outer" } },
         {
           "id": "organize",
           "options": {
-            "excludeByName": { "Time": true, "Time 1": true, "Time 2": true },
-            "renameByName": { "flag_key": "Flag", "Value": "On 횟수", "Value 1": "Off 횟수", "Value 2": "On 비율" }
+            "renameByName": { "flag_key": "Flag", "Value": "On 횟수", "Value 1": "Off 횟수" }
           }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "Total",
+            "mode": "binaryOperation",
+            "binary": { "left": "On 횟수", "operator": "+", "right": "Off 횟수" }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "On 비율",
+            "mode": "binaryOperation",
+            "binary": { "left": "On 횟수", "operator": "/", "right": "Total" }
+          }
+        },
+        {
+          "id": "organize",
+          "options": { "excludeByName": { "Total": true } }
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "short" },
+        "defaults": {
+          "unit": "short",
+          "custom": { "align": "left", "displayMode": "auto" }
+        },
         "overrides": [
-          { "matcher": { "id": "byName", "options": "On 비율" }, "properties": [{ "id": "unit", "value": "percentunit" }] }
+          {
+            "matcher": { "id": "byName", "options": "Flag" },
+            "properties": [
+              { "id": "custom.width", "value": 220 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "On 횟수" },
+            "properties": [
+              { "id": "custom.width", "value": 120 },
+              { "id": "custom.align", "value": "right" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Off 횟수" },
+            "properties": [
+              { "id": "custom.width", "value": 120 },
+              { "id": "custom.align", "value": "right" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "On 비율" },
+            "properties": [
+              { "id": "unit", "value": "percentunit" },
+              { "id": "custom.displayMode", "value": "gradient-gauge" },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 1 },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "blue", "value": null },
+                    { "color": "green", "value": 0.3 },
+                    { "color": "yellow", "value": 0.7 },
+                    { "color": "red", "value": 0.95 }
+                  ]
+                }
+              },
+              { "id": "color", "value": { "mode": "thresholds" } }
+            ]
+          }
         ]
+      },
+      "options": {
+        "footer": { "show": false },
+        "sortBy": [{ "displayName": "On 비율", "desc": true }]
       }
     },
     { "id": 30, "type": "row", "gridPos": { "x": 0, "y": 22, "w": 24, "h": 1 }, "title": "성능 모니터링" },
@@ -224,13 +297,43 @@
       "type": "table",
       "gridPos": { "x": 0, "y": 59, "w": 12, "h": 6 },
       "targets": [{ "expr": "flag_orphan_info", "refId": "A", "instant": true }],
-      "fieldConfig": { "defaults": { "unit": "short" } },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "align": "left", "displayMode": "auto" }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Flag Key" },
+            "properties": [
+              { "id": "custom.width", "value": 280 },
+              { "id": "custom.displayMode", "value": "color-background" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "semi-dark-orange", "value": null }
+                  ]
+                }
+              },
+              { "id": "color", "value": { "mode": "thresholds" } }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "footer": { "show": false },
+        "sortBy": [{ "displayName": "Flag Key", "desc": false }]
+      },
       "transformations": [
+        { "id": "labelsToFields", "options": { "mode": "columns" } },
         {
           "id": "organize",
           "options": {
-            "excludeByName": { "Time": true, "job": true, "instance": true },
-            "renameByName": { "flag_key": "Flag (코드 정리 필요)", "Value": "상태" }
+            "excludeByName": { "Time": true, "job": true, "instance": true, "Value": true },
+            "renameByName": { "flag_key": "Flag Key" },
+            "indexByName": { "flag_key": 0 }
           }
         }
       ]
@@ -242,13 +345,43 @@
       "type": "table",
       "gridPos": { "x": 12, "y": 59, "w": 12, "h": 6 },
       "targets": [{ "expr": "flag_unused_info", "refId": "A", "instant": true }],
-      "fieldConfig": { "defaults": { "unit": "short" } },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "align": "left", "displayMode": "auto" }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Flag Key" },
+            "properties": [
+              { "id": "custom.width", "value": 280 },
+              { "id": "custom.displayMode", "value": "color-background" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "semi-dark-yellow", "value": null }
+                  ]
+                }
+              },
+              { "id": "color", "value": { "mode": "thresholds" } }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "footer": { "show": false },
+        "sortBy": [{ "displayName": "Flag Key", "desc": false }]
+      },
       "transformations": [
+        { "id": "labelsToFields", "options": { "mode": "columns" } },
         {
           "id": "organize",
           "options": {
-            "excludeByName": { "Time": true, "job": true, "instance": true },
-            "renameByName": { "flag_key": "Flag (아카이브 검토)", "Value": "상태" }
+            "excludeByName": { "Time": true, "job": true, "instance": true, "Value": true },
+            "renameByName": { "flag_key": "Flag Key" },
+            "indexByName": { "flag_key": 0 }
           }
         }
       ]
